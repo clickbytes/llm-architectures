@@ -43,10 +43,66 @@ A successful preparation produces four entries under the trial directory.
 | `public/baseline.py` | The public test probe with LF line endings. Its hash matches the frozen inventory. |
 | `trial.json` | Controller metadata with the series, commit, seed, selected trial row, selected source hashes, manifest and public probe hashes, and the relative workspace, prompt and public probe paths. The command also prints this JSON on success. |
 
-For a future controller, wait for successful preparation, send the contents
+For an isolated session, wait for successful preparation, send the contents
 of `prompt.txt`, and mount `workspace/` as the agent's project. Mount
 `public/baseline.py` read-only as `/opt/probe/baseline.py` for `stockroom-test`.
 Keep `trial.json`, the inventory and the private evaluator on the host. Review
 the committed baseline inputs before freezing the inventory. The controller
 controls filesystem and network isolation, dependency staging and database
 reset. The preparer ends after local verification and file preparation.
+
+## Capture and replay
+
+`benchmark.controller.dispatch` takes the manifest path, prepared trial
+directory, seconds and a trusted provisioning function. Pass an explicit
+boolean `synthetic` and the hexadecimal SHA-256 digest of one private frozen
+series configuration covering both clients. The local controller supports
+time limits only. Keep paid trials disabled until the external controller
+can enforce the agreed spend limits and reconcile the provider ledger.
+
+The provisioning function accepts the agent name, workspace directory and
+public probe directory. It must return a context manager yielding a
+`Transport` with an absolute executable and argument tuple, and a cancellation
+function. Use an operator-supplied foreground bridge to an isolated agent.
+Never take commands from a manifest or execute the agent on the controller
+host. Keep provider credentials outside the sandbox. Configure the bridge to
+accept exact prompt bytes on stdin, emit one vendor JSON event per stdout
+line, send diagnostics to stderr, and exit zero only for a valid submission.
+On exit, the context manager must stop the sandbox and seal the workspace,
+including after timeout or failure. Provisioning and teardown are untimed.
+
+Dispatch checks the staged inputs before and after provisioning. It reserves
+`attempt.json` exclusively and retains `events.jsonl`, `stderr.log` and
+`timing.json`. A reservation without timing requires infrastructure review.
+Preserve incomplete attempts. Never retry by overwriting a directory.
+
+Use a separate read-only snapshot for external grading. Include the
+independently computed `workspace_sha256` from `controller.seal(snapshot)`
+in the private result alongside the fields in the [data contract](README.md).
+The digest covers relative regular file paths and their exact bytes. If the
+capture could not safely seal the submission, skip execution and record null
+for the digest and false for integrity. Keep the original workspace unchanged.
+Use [the change counter](CHANGES.md) for diagnostic counts when available.
+The replay command checks the receipt, time limit, trace, workspace and grade
+binding, and requires one configuration and mode throughout. Hashes detect
+accidental changes on a trusted controller. They cannot authenticate a
+replacement of the whole archive. External data without receipts has
+unverified provenance.
+
+## Optional real-clock checks
+
+The normal test suite skips two long-running checks. In a disposable test
+environment, run these separately with Python and private temporary storage.
+
+```sh
+STOCKROOM_DEADLINE_TEST=1 python -B -m unittest benchmark.test_session
+STOCKROOM_SOAK=1 python -B -m unittest benchmark.test_soak
+```
+
+The first checks a 900-second interruption while a process emits progress.
+The second runs the full pilot schedule with synthetic transports and a
+60-second limit, taking about two hours. Repetitions simulate completion,
+timeout and process error. Replay checks that incomplete token coverage
+blocks efficiency estimates, then tests recovery using synthetic ledger
+entries. The fixtures replace inventory and project inputs. Neither check
+exercises a real model, grading service or provider.

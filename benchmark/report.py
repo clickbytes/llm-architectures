@@ -8,7 +8,12 @@ from benchmark.plan import AGENTS, DESIGNS, TASKS
 
 
 def render(report):
-    label = "Synthetic demonstration" if report.get("synthetic") else "Pilot observations"
+    if report.get("synthetic"):
+        label = "Synthetic demonstration"
+    elif report.get("config_sha256") and report.get("synthetic") is False:
+        label = "Captured pilot observations"
+    else:
+        label = "External data (unverified provenance)"
     if report.get("series") == "E000":
         raise ValueError("calibration is separate from the pilot")
     cells = {(c["agent"], c["architecture"]): c for c in report["cells"]}

@@ -10,7 +10,7 @@ from benchmark import changes, run
 from benchmark.manifest import digest
 
 
-class ChangesTests(unittest.TestCase):
+class WorkspaceFixture(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -48,6 +48,8 @@ class ChangesTests(unittest.TestCase):
         run.prepare(self.manifest, destination=self.trial_dir, run_id=self.run_id)
         self.workspace = self.trial_dir / "workspace"
 
+
+class ChangesTests(WorkspaceFixture):
     def report(self):
         return changes.summarize(self.manifest, self.trial_dir)
 
