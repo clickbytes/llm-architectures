@@ -8,6 +8,6 @@ abstract: >-
   reformulated it, and the code for every number the manuscript states.
 authors:
   - name: "clickbytes"
-repository-code: "https://github.com/clickbytes/llm-friendly-architectures"
+repository-code: "https://github.com/clickbytes/llm-architectures"
 license: CC0-1.0
 version: "0.1.0"
