@@ -12,19 +12,22 @@ also describes extensions such as tactical DDD.
 
 See the [measurement protocol](benchmark/README.md) for time and token accounting,
 the [task cards](benchmark/tasks.md) for the changes given to agents and
-[the pilot](PILOT.md) for the paired comparisons.
+[the pilot](PILOT.md) for the paired comparisons. The [feature catalogue](benchmark/catalogue.md)
+separates the pilot from potential follow-up work.
 
 Preview the randomized schedule and verify the scorer locally with Python.
 
 ```sh
 python benchmark/plan.py --seed 42
 python -m unittest discover -s benchmark
-python -m benchmark.score --demo
+python -m benchmark.score --demo | python -m benchmark.report > ../stockroom-demo.html
 ```
 
-The planner prints CSV. The demo uses synthetic observations. Neither calls
-an agent or incurs model charges. The [Docker configuration](docker/README.md) defines a workspace
-for one trial. Four candidate services and a public HTTP probe are included. Live agent execution
+The planner prints CSV. The last command saves a local HTML preview. The demo uses synthetic observations. Neither calls
+an agent or incurs model charges. The [runner](benchmark/RUNNER.md) stages one verified project and prompt.
+The [Docker configuration](docker/README.md) defines a workspace
+for one trial. The [Linux smoke workflow](docker/CI.md) checks offline builds and mounts.
+Four candidate services and a public HTTP probe are included. Live agent execution
 and independent grading still need end-to-end validation. See the [study roadmap](STUDY.md).
 
 This monorepo uses [ResearchGraph](https://github.com/clickbytes/research-boilerplate)
