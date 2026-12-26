@@ -89,8 +89,8 @@ code and unsupported sources require manual review. Preserve the trial and
 leave the metric null while extraction is unavailable.
 
 The extractor retains direct dependencies on other source files and the
-external SQLite namespace. Names in conditional compilation branches and
-generated code may differ from the actual build. This screen does not
+external SQLite namespace. Conditional compilation branches require manual review and block extraction.
+Generated code may differ from the actual build. This screen does not
 evaluate every form of implicit dependency. The optional integration test
 uses `STOCKROOM_REFERENCE_DIR` with private files `core.refs.json` and
 `modules.refs.json`. Run `python -B -m unittest benchmark.test_extract` on

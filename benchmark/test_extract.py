@@ -1,4 +1,5 @@
 import os
+import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -48,3 +49,10 @@ class ExtractionTests(unittest.TestCase):
                 observed = violations(design, extract.edges(files, refs))
                 self.assertEqual({(s, t) for _, s, t in observed}, {
                     (source, target), ("Program.cs", "Microsoft.Data.Sqlite.SqliteConnection")})
+
+    @unittest.skipUnless(os.environ.get("STOCKROOM_REFERENCE_DIR"), "requires pinned Roslyn references")
+    def test_conditional_code_requires_manual_review(self):
+        refs = Path(os.environ["STOCKROOM_REFERENCE_DIR"]) / "core.refs.json"
+        files = {"Program.cs": b"System.Console.WriteLine(1);\n#if NET10_0\nSystem.Console.WriteLine(2);\n#endif\n"}
+        with self.assertRaises(subprocess.CalledProcessError):
+            extract.edges(files, refs)

@@ -56,6 +56,12 @@ $semantic = [Microsoft.CodeAnalysis.CSharp.CSharpCompilation].GetMethods() |
     Select-Object -First 1
 foreach ($tree in $trees) {
     if (-not $tree.FilePath) { continue }
+    foreach ($trivia in $tree.GetRoot().DescendantTrivia()) {
+        if ($trivia.IsDirective -and
+            $trivia.GetStructure() -is [Microsoft.CodeAnalysis.CSharp.Syntax.IfDirectiveTriviaSyntax]) {
+            throw 'Conditional compilation requires a build-specific dependency review'
+        }
+    }
     $model = $semantic.Invoke($analysis, @($tree, $false))
     foreach ($node in $tree.GetRoot().DescendantNodes()) {
         if ($node -isnot [Microsoft.CodeAnalysis.CSharp.Syntax.SimpleNameSyntax]) { continue }
