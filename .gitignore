@@ -27,6 +27,20 @@ external/
 /results/raw/
 /datasets/raw/
 /reports/private/
+# Keep copied series, individual staged trials and controller receipts private.
+E000/
+E001/
+CAL-codex-*/
+CAL-claude-code-*/
+*-[LKSlks][12]-[123]-codex-*/
+*-[LKSlks][12]-[123]-claude-code-*/
+attempt.json
+timing.json
+trial.json
+ledger.json
+evaluator.json
+grade-[12].json
+prompt.txt
 events.jsonl
 trials.jsonl
 changes.patch
