@@ -1,2 +1,11 @@
 # Inputs that are not committed: where each comes from and how to know it is the same file.
 # path	source	version_or_access_date	bytes	sha256
+vocab/cl100k_base.tiktoken	https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken	2026-12-26	1681126	223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7
+vocab/o200k_base.tiktoken	https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken	2026-12-26	3613922	446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d
+benchmark/private/reference_simple.py	Stockroom private reference study (LF)	2026-12-26	9555	dcea5f5813e1be3bbf26d7dad57bd18f577459bb6e57a2f724dc79001e7e5bff
+benchmark/private/reference_complex.py	Stockroom private reference study (LF)	2026-12-26	4603	a72508e9b3dd292ef42e5ff57d849ce3d6d0c623911cc6ed4429ceede57b7d01
+benchmark/private/candidate.py	Stockroom private reference study (LF)	2026-12-26	767	3789ca23fc4e7616619c39f1908d21bbc452e0cb916d2b112ba06cae1af080b0
+benchmark/private/patch_study.py	Stockroom private reference study (LF)	2026-12-26	9752	817332d678a3e72630a646158b459042d01a989d5e22ded6586ade2bee95c323
+benchmark/private/context_table.py	Stockroom private reference study (LF)	2026-12-26	1759	c1e194dc9325e3da1b9f1fb260b6b3c3477f8f948902758c791e1be19e5b9701
+benchmark/private/confirm.cjs	Stockroom private reference study (LF)	2026-12-26	1815	40adc2656dacd5324de24ad884d5a765cbff37fb21c62c49c847c6f59b432152
+benchmark/private/export_check.py	Stockroom private reference study (LF)	2026-12-26	461	eb9f3aa2a9345c42c6d804899cfaffa9fa938b2517cb5da71a2386de11108228

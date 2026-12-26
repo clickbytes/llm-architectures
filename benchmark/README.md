@@ -1,9 +1,12 @@
 # Measuring coding agents on architecture changes
 
-**Draft.** No measured results. [Task cards](tasks.md) cover local edits
+**Draft.** No measured agent results. [Task cards](tasks.md) cover local edits
 (L1, L2), cross-module changes (K1, K2) and consistency under concurrency
 (S1, S2). Each agent performs each task in each design three times in fresh
 sessions. A trial is one autonomous session, including its internal retries.
+
+[Exploratory source-token measurements](CONTEXT.md) cover matched reference
+patches. Those counts are independent of agent usage and excluded from scoring.
 
 ## What decides the comparison
 

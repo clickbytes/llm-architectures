@@ -16,6 +16,10 @@ How a reader reproduces each number. Every calculation the records or the manusc
 One table row per calculation, with these columns: the claim, the script, its inputs, the command, and what a run verifies.
 
 
+| Record | Script | Inputs | Command and check |
+|---|---|---|---|
+| I-0001, exploratory context sizes | benchmark/context_cost.py and private reference transforms | Frozen baseline 2aa12f1 and checksummed inputs in data/inputs.tsv | [Reproduction steps](../benchmark/CONTEXT.md) check the published measurements and their scope. |
+
 ## Simulations
 
 A simulation lives in `simulations/<model>/` with a README that states the question it answers, its parameters, the command and the check. Report what the model shows and how sensitive that is to its parameters separately from empirical support: a simulation changes the status of no observation.
