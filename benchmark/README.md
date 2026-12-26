@@ -112,6 +112,10 @@ in the lab reports directory. The expandable sections break down each family
 and task. Bar scales are local to one agent and section.
 The scorer consumes evaluator decisions. It does not execute or inspect C# code.
 
+For an applicable frozen USD rate card, see [optional charge calculation](BILLING.md).
+For the capture interface and its trust boundary, see [runner instructions](RUNNER.md).
+Inspect [workspace changes](CHANGES.md) after stopping the agent.
+
 ## Reconcile a captured series
 
 Keep the exact output from the manifest command as manifest.json in a private
