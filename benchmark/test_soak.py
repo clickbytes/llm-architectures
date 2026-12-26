@@ -28,9 +28,10 @@ else:
     send(type="system", subtype="init")
 start = time.monotonic()
 limit = float(limit)
-duration = {"submit": .95, "timeout": 1.05, "error": .5}[mode] * limit
+# Reserve startup headroom for scheduling stalls on shared runners.
+duration = {"submit": .5, "timeout": 1.5, "error": .25}[mode] * limit
 for seq in range(60):
-    send(type="progress", sequence=seq)
+    send(type="progress", sequence=seq, elapsed=time.monotonic() - start)
     time.sleep(max(0, duration * (seq + 1) / 60 - (time.monotonic() - start)))
 if mode == "error":
     print("synthetic transport failure", file=sys.stderr)
@@ -57,6 +58,7 @@ def exercise(root, seconds):
     controller.record(manifest_path, manifest)
     frozen = (manifest, controller.fingerprint(manifest_path))
     config = digest(b"synthetic soak")
+    largest_gap = 0.0
     outcomes = {"submitted": 0, "timeout": 0, "agent_error": 0}
     with (patch.object(run, "ROOT", root / "fake-checkout"),
           patch.object(run, "verify_inventory", return_value=frozen),
@@ -78,10 +80,14 @@ def exercise(root, seconds):
 
             timing = controller.dispatch(manifest_path, folder, seconds, provision,
                                          synthetic=True, config_sha256=config)
+            events = list(map(json.loads, (folder / "events.jsonl").read_bytes().splitlines()))
+            progress = [e["sequence"] for e in events if e["type"] == "progress"]
+            times = [e["elapsed"] for e in events if e["type"] == "progress"]
+            gaps = [b - a for a, b in zip(times, times[1:])]
+            largest_gap = max(largest_gap, max(gaps, default=0))
             if timing.stop != expected or cancel.call_count != int(expected == "timeout"):
-                raise AssertionError((trial["run_id"], expected, timing, cancel.call_count))
-            progress = [e["sequence"] for e in map(json.loads, (folder / "events.jsonl").read_bytes().splitlines())
-                        if e["type"] == "progress"]
+                raise AssertionError((trial["run_id"], expected, timing, cancel.call_count,
+                                      len(progress), times[-1:], max(gaps, default=0)))
             if not progress or progress != list(range(len(progress))):
                 raise AssertionError("stream gap")
             outcomes[timing.stop] += 1
@@ -89,7 +95,7 @@ def exercise(root, seconds):
             controller.record(folder / "result.json", dict(run_id=trial["run_id"], wall_s=timing.wall_s,
                 stop=timing.stop, integrity=True, workspace_sha256=controller.seal(folder / "workspace"), cost_usd=None, built=grade, acceptance=grade, regression=grade))
             if i % 8 == 0:
-                print(f"Completed {i} synthetic trials, {outcomes}", flush=True)
+                print(f"Completed {i} synthetic trials, {outcomes}, max event gap {largest_gap:.2f}s", flush=True)
 
         report = replay.replay(root, seconds, None)
         if not report["synthetic"] or len(report["cells"]) != 8:

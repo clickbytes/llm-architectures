@@ -101,7 +101,7 @@ STOCKROOM_SOAK=1 python -B -m unittest benchmark.test_soak
 
 The first checks a 900-second interruption while a process emits progress.
 The second runs the full pilot schedule with synthetic transports and a
-60-second limit, taking about two hours. Repetitions simulate completion,
+60-second limit, taking about 84 minutes plus process overhead. Repetitions simulate completion,
 timeout and process error. Replay checks that incomplete token coverage
 blocks efficiency estimates, then tests recovery using synthetic ledger
 entries. The fixtures replace inventory and project inputs. Neither check
