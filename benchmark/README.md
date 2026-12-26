@@ -7,14 +7,16 @@ sessions. A trial is one autonomous session, including its internal retries.
 
 ## What decides the comparison
 
-1. **Correctness under a common budget.** Divide fully successful trials by
-   all 18 scheduled trials per agent and design. Success requires submission,
-   an intact evaluator, a clean build and every acceptance and regression test
-   passing within both limits. No partial credit or best-of-three selection.
-2. **Cost per successful change.** Sum model charges across all scored attempts
-   and divide by successes. Report spend and an undefined ratio at zero wins.
-   At equal success rates compare this first, then median elapsed time on
-   successful trials. Show the underlying values even when rankings tie.
+1. **Tokens per delivered feature.** For one model and design, sum input and output
+   across every scored attempt and divide by successful submissions. Include retries,
+   failures and cache reads exactly once. For example, two wins at 8k and 10k plus
+   a 6k failure cost 12k per delivery. Any missing usage or zero wins makes the ratio
+   undefined. Report each task, each family (L, K, S) and all tasks separately.
+2. **Reliability guardrail.** Require the same budget, build, acceptance, regression
+   and integrity checks. Report wins over all attempts, three-of-three reliability
+   and successes without architecture violations where checks exist. Flag a success
+   loss above five percentage points. Never infer superiority from savings alone.
+   Compare time per delivery and USD per delivery separately when measured.
 3. **Diagnostics.** Report all-attempt median and nearest-rank p90 with observed
    counts. Short failures can lower median time. Always compare success rates
    alongside time. Report regression failures over evaluated regression suites
@@ -40,8 +42,8 @@ observations together for uncertainty intervals in that study.
   Freeze both for the entire schedule. Start a new series after version drift.
 * Calibrate on a separate change such as adding a read-only SKU count. Check
   offline builds, logging, billing and timeout enforcement for both agents.
-  Choose equal per-trial wall and USD caps and a total spend ceiling before
-  collecting results. Reserve at least 144 times the per-trial cap plus calibration,
+  Choose a common wall cap and, for paid API runs, USD limits before
+  collecting results. For paid API runs reserve at least 144 times the per-trial cap plus calibration,
   provider overrun and retry allowances. Stop before exceeding the ceiling.
   The example limits below are synthetic. No budget is approved.
 * Use one measured session at a time. Prepare dependencies before the clock.
@@ -80,9 +82,10 @@ frozen manifest separately. Publish only reviewed, sanitized summaries.
 | tool_calls, failed_builds, test_runs | Count agent tool invocations, failed compile commands and public test commands. Exclude external grading. |
 | boundary_violations | Distinct new violations identified by a frozen design-specific dependency rule set. Report separately from functional success. |
 
-Use nonnegative integers or null for counts. Null means unavailable. Numeric
-cost and duration are required for this fixed-spend study. Token counts are
-diagnostic and cannot prove correct billing or equivalent information content.
+Use nonnegative integers or null for counts. Null means unavailable. Duration is mandatory.
+Omit --usd for time-only studies and use null for unavailable cost. The scorer
+suppresses monetary aggregates when charges are incomplete. Token counts alone
+cannot prove correct billing or equivalent information content.
 The scorer checks subset bounds. Adapters must reconcile totals to provider logs.
 
 ## Offline commands
@@ -91,6 +94,11 @@ Run from the root with Python 3.10 or later. No API credentials required.
 
 ```sh
 python benchmark/plan.py --seed 42
+python -m benchmark.manifest --calibration
+python -m benchmark.manifest --seed 42
+python -m benchmark.manifest --prompt L1
+python -m benchmark.usage codex < benchmark/private/events.jsonl
+python -m benchmark.score --results benchmark/private/trials.jsonl --seed 42 --seconds 900
 python -m unittest discover -s benchmark
 python -m benchmark.score --demo
 python -m benchmark.score --results benchmark/private/trials.jsonl --seed 42 --seconds 60 --usd 1
@@ -99,6 +107,24 @@ python -m benchmark.score --results benchmark/private/trials.jsonl --seed 42 --s
 The final command illustrates the interface for a complete externally collected
 dataset. Demo mode creates synthetic data in memory and labels it in the report.
 The scorer consumes evaluator decisions. It does not execute or inspect C# code.
+
+## Reconcile a captured series
+
+Keep the exact output from the manifest command as manifest.json in a private
+series directory. The inventory hashes LF-normalized source files. Retain the
+environment configuration and provider billing ledger separately. Store each
+trial under its run ID with result.json (one object from the contract above)
+and events.jsonl (one Codex JSON event or Claude Code streaming JSON event
+per line). Extract an agent's prompt using the prompt option. Never send the
+manifest, other designs or evaluator files to the agent.
+
+Run `python -m benchmark.replay benchmark/private/E001 --seconds 900` on
+the clean recorded commit. Replay checks source, prompt and schedule identity.
+Completed submissions use per-turn Codex usage or a single Claude terminal
+usage summary. Verify the assumed event semantics during calibration before
+relying on live data. For interrupted sessions use independently reconciled
+totals only. If a timeout omits final billing, leave counts null.
+E000 replay reports outcomes and coverage without pooling them with E001.
 
 ## Subsequent benchmarks
 

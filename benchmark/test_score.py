@@ -1,6 +1,8 @@
 import unittest
 
 from benchmark.score import classify, demo, score
+from benchmark.usage import normalize
+from benchmark.replay import observation
 
 
 class ScoreTests(unittest.TestCase):
@@ -9,6 +11,46 @@ class ScoreTests(unittest.TestCase):
 
     def run_score(self):
         return score(self.rows, 42, 60, 1)
+
+    def test_feature_cost_includes_failures_and_excludes_duplicate_cache(self):
+        for row in self.rows:
+            row["cost_usd"] = None
+            row["reasoning_tokens"] = 20
+            if row["run_id"].endswith("vertical-slice"):
+                row["input_tokens"] = 425
+        report = score(self.rows, 42, 60)
+        self.assertIsNone(report["cells"][0]["spend_usd"])
+        self.assertEqual(report["cells"][0]["efficiency"]["L1"]["tokens_per_success"], 1725)
+        self.assertEqual(report["contrasts"][0]["token_comparison"]["codex"]["L"]["saved_pct"], 50)
+        with self.assertRaises(ValueError):
+            self.run_score()
+
+    def test_missing_telemetry_prevents_ranking(self):
+        self.rows[0]["output_tokens"] = None
+        cells = self.run_score()["cells"]
+        self.assertEqual(sum(c["efficiency"]["all"]["tokens_per_success"] is None for c in cells), 1)
+
+    def test_usage_formats(self):
+        turn = dict(type="turn.completed", usage=dict(input_tokens=50, cached_input_tokens=20, output_tokens=5))
+        end = dict(type="result", usage=dict(input_tokens=45, cache_read_input_tokens=40,
+                                             cache_creation_input_tokens=15, output_tokens=10))
+        self.assertEqual(normalize("codex", [turn, turn]), normalize("claude-code", [end]))
+        with self.assertRaises(ValueError):
+            normalize("claude-code", [end, end])
+        with self.assertRaises(ValueError):
+            normalize("codex", [])
+
+    def test_replay_checks_drift(self):
+        trial = dict(agent="codex", run_id="test")
+        event = dict(type="turn.completed", usage=dict(input_tokens=40, cached_input_tokens=10, output_tokens=2))
+        result = dict(run_id="test", stop="submitted")
+        self.assertEqual(observation(trial, result, [event])["input_tokens"], 40)
+        with self.assertRaises(ValueError):
+            observation(trial, result | dict(input_tokens=10), [event])
+        with self.assertRaises(ValueError):
+            observation(trial, result | dict(run_id="wrong"), [event])
+        row = observation(trial, result | dict(stop="timeout"), [event])
+        self.assertIsNone(row["input_tokens"])
 
     def test_denominators(self):
         cells = self.run_score()["cells"]

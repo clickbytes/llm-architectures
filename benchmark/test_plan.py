@@ -2,6 +2,21 @@ import unittest
 from itertools import product
 
 from benchmark.plan import AGENTS, DESIGNS, TASKS, schedule
+from benchmark.manifest import prompts
+
+
+class PromptTests(unittest.TestCase):
+    def test_isolation(self):
+        cards = prompts()
+        self.assertEqual(len(cards), 7)
+        self.assertIn("Idempotency-Key", cards["S1"])
+        self.assertIn("/catalog/count", cards["CAL"])
+        for task, body in cards.items():
+            self.assertIn("C# service", body)
+            if task != "CAL":
+                self.assertNotIn("/catalog/count", body)
+            if task != "S1":
+                self.assertNotIn("Idempotency-Key", body)
 
 
 class ScheduleTests(unittest.TestCase):

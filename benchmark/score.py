@@ -33,7 +33,8 @@ def classify(row, seconds, usd):
                         ("reasoning_tokens", "output_tokens")):
         if row[part] is not None and (row[total] is None or row[part] > row[total]):
             raise ValueError(part)
-    if not number(row["wall_s"]) or not number(row["cost_usd"]):
+    require_price = row["cost_usd"] is not None or usd is not None
+    if not number(row["wall_s"]) or (require_price and not number(row["cost_usd"])):
         raise ValueError("wall_s and cost_usd must be finite and nonnegative")
     if type(row["integrity"]) is not bool:
         raise ValueError("integrity")
@@ -45,7 +46,7 @@ def classify(row, seconds, usd):
         return "integrity"
     if row["wall_s"] > seconds:
         return "timeout"
-    if row["cost_usd"] > usd:
+    if usd is not None and row["cost_usd"] > usd:
         return "budget"
     if row["stop"] != "submitted":
         return row["stop"]
@@ -63,11 +64,26 @@ def describe(values):
             "p90": observed[math.ceil(0.9 * n) - 1] if n else None}
 
 
-def score(rows, seed, seconds, usd):
-    if not all(number(x) and x > 0 for x in (seconds, usd)):
+def efficiency(observations):
+    wins = sum(o == "success" for _, o in observations)
+    totals = [r["input_tokens"] + r["output_tokens"] for r, _ in observations
+              if r["input_tokens"] is not None and r["output_tokens"] is not None]
+    tokens = sum(totals) if len(totals) == len(observations) else None
+    strict = sum(o == "success" and r["boundary_violations"] == 0 for r, o in observations)
+    if any(o == "success" and r["boundary_violations"] is None for r, o in observations):
+        strict = None
+    return {"attempts": len(observations), "successes": wins, "strict_successes": strict,
+            "token_coverage": len(totals), "total_tokens": tokens,
+            "tokens_per_success": tokens / wins if wins and tokens is not None else None,
+            "seconds_per_success": sum(r["wall_s"] for r, _ in observations) / wins if wins else None}
+
+
+def score(rows, seed, seconds, usd=None):
+    if not number(seconds) or seconds <= 0 or (usd is not None and (not number(usd) or usd <= 0)):
         raise ValueError("positive time and spend limits required")
     pending = {key: (task, agent, design) for key, task, _, agent, design in schedule(seed)}
     cells = defaultdict(list)
+    groups = defaultdict(list)
     wins = Counter()
     for line, row in enumerate(rows, 1):
         try:
@@ -76,6 +92,8 @@ def score(rows, seed, seconds, usd):
         except (KeyError, ValueError, TypeError) as error:
             raise ValueError(f"row {line}: invalid or duplicate observation ({error})") from error
         cells[agent, design].append((row, outcome))
+        for group in (task, task[0], "all"):
+            groups[agent, design, group].append((row, outcome))
         wins[agent, design, task] += outcome == "success"
     if pending:
         raise ValueError(f"missing {len(pending)} trials")
@@ -85,24 +103,38 @@ def score(rows, seed, seconds, usd):
         data = [row for row, _ in observations]
         outcomes = Counter(result for _, result in observations)
         successes = outcomes["success"]
-        spend = math.fsum(r["cost_usd"] for r in data)
+        spend = (math.fsum(r["cost_usd"] for r in data)
+                 if all(r["cost_usd"] is not None for r in data) else None)
         report.append({
             "agent": agent, "architecture": design, "n": len(data),
             "success_rate": successes / len(data), "outcomes": outcomes,
             "wins_by_task": {task: wins[agent, design, task] for task in TASKS},
+            "repeat_success_rate": sum(wins[agent, design, t] == 3 for t in TASKS) / len(TASKS),
+            "efficiency": {g: efficiency(groups[agent, design, g])
+                           for g in ("all", "L", "K", "S", *TASKS)},
             "regressions": sum(r["regression"] is False for r in data),
             "regression_evaluated": sum(r["regression"] is not None for r in data),
-            "spend_usd": spend, "usd_per_success": spend / successes if successes else None,
+            "spend_usd": spend, "usd_per_success": spend / successes if successes and spend is not None else None,
             "successful_wall_s": describe([r["wall_s"] for r, o in observations if o == "success"]),
             "all_attempts": {k: describe([r[k] for r in data])
                              for k in ("wall_s", "cost_usd", *COUNTS)},
         })
     contrasts = []
     for base, target in pairwise(DESIGNS):
+        savings = {}
+        for agent in AGENTS:
+            savings[agent] = {}
+            for group in ("all", "L", "K", "S", *TASKS):
+                a, b = [efficiency(groups[agent, design, group]) for design in (base, target)]
+                x, y = a["tokens_per_success"], b["tokens_per_success"]
+                loss = (a["successes"] - b["successes"]) / a["attempts"]
+                savings[agent][group] = {
+                    "saved_pct": 100 * (1 - y / x) if x and y is not None else None,
+                    "within_success_margin": loss <= .05}
         delta = {agent: [(wins[agent, target, t] - wins[agent, base, t]) * 100 / 3
                          for t in TASKS] for agent in AGENTS}
         means = {agent: statistics.mean(values) for agent, values in delta.items()}
-        contrasts.append({"base": base, "target": target, "mean_pp": means,
+        contrasts.append({"base": base, "target": target, "mean_pp": means, "token_comparison": savings,
                           "by_task_pp": {a: dict(zip(TASKS, d)) for a, d in delta.items()},
                           "codex_minus_claude_code_pp": means["codex"] - means["claude-code"]})
     return {"seed": seed, "seconds": seconds, "usd": usd, "cells": report, "contrasts": contrasts}
@@ -131,8 +163,8 @@ if __name__ == "__main__":
                 parser.error("demo uses fixed synthetic parameters")
             result = score(demo(42), 42, 60, 1)
         else:
-            if None in (args.seed, args.seconds, args.usd):
-                parser.error("supply --seed, --seconds and --usd")
+            if None in (args.seed, args.seconds):
+                parser.error("supply --seed and --seconds, optionally --usd")
             with args.results.open(encoding="utf-8-sig") as stream:
                 result = score(map(json.loads, stream), args.seed, args.seconds, args.usd)
         print(json.dumps({"synthetic": args.demo, **result}, indent=2, allow_nan=False))
