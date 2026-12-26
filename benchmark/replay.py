@@ -71,6 +71,7 @@ def replay(folder, seconds, usd):
     if calibration:
         return {"series": "E000", **provenance, "outcomes": [
             {"id": row["run_id"], "outcome": classify(row, seconds, usd),
+             "input_tokens": row["input_tokens"], "output_tokens": row["output_tokens"],
              "usage_available": all(row[k] is not None for k in ("input_tokens", "output_tokens"))}
             for row in rows]}
     return {"series": "E001", **provenance, **score(rows, manifest["seed"], seconds, usd)}
