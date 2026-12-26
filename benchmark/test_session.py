@@ -1,0 +1,65 @@
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock
+
+from benchmark.session import capture
+
+
+class TimingTests(unittest.TestCase):
+    def setUp(self):
+        private = tempfile.TemporaryDirectory()
+        self.addCleanup(private.cleanup)
+        self.folder = Path(private.name)
+
+    def command(self, script):
+        return [sys.executable, "-I", "-B", "-c", script]
+
+    def test_submitted_stdin_and_separate_stderr(self):
+        script = "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read()); print('debug',file=sys.stderr)"
+        prompt = b'{"type":"fixture"}\n'
+        timing = capture(self.command(script), prompt, self.folder, 10)
+        self.assertEqual(timing.stop, "submitted")
+        self.assertEqual(timing.returncode, 0)
+        self.assertEqual((self.folder / "events.jsonl").read_bytes(), prompt)
+        self.assertEqual((self.folder / "stderr.log").read_text().strip(), "debug")
+        with self.assertRaises(FileExistsError):
+            capture(self.command(script), prompt, self.folder, 10)
+
+    def test_nonzero_exit_is_not_a_submission(self):
+        timing = capture(self.command("raise SystemExit(4)"), b"x", self.folder, 10)
+        self.assertEqual((timing.stop, timing.returncode), ("agent_error", 4))
+
+    def test_interruption_preserves_bytes_and_cancels(self):
+        cancel = Mock()
+        timing = capture(self.command("import time;time.sleep(30)"), b"x", self.folder, .1,
+                         cancel=cancel)
+        self.assertEqual(timing.stop, "timeout")
+        self.assertIsNone(timing.returncode)
+        self.assertTrue((self.folder / "events.jsonl").exists())
+        cancel.assert_called_once_with()
+
+    @unittest.skipUnless(os.environ.get("STOCKROOM_DEADLINE_TEST") == "1",
+                         "opt in to the 900 second deadline check")
+    def test_full_deadline_with_streaming_progress(self):
+        script = """
+import json, sys, time
+sys.stdin.buffer.read()
+start = time.monotonic()
+for i in range(100):
+    print(json.dumps({"type":"heartbeat","i":i,"elapsed":time.monotonic()-start}), flush=True)
+    time.sleep(10)
+"""
+        cancel = Mock()
+        timing = capture(self.command(script), b"timing fixture", self.folder, 900, cancel=cancel)
+        cancel.assert_called_once_with()
+        self.assertEqual(timing.stop, "timeout")
+        self.assertGreaterEqual(timing.wall_s, 899)
+        self.assertLess(timing.wall_s, 905)
+        rows = [json.loads(line) for line in (self.folder / "events.jsonl").read_text().splitlines()]
+        self.assertEqual([r["i"] for r in rows], list(range(len(rows))))
+        self.assertGreater(rows[-1]["elapsed"], 870)
+        print(f"Deadline {timing.wall_s:.3f}s, {len(rows)} consecutive synthetic events retained")
