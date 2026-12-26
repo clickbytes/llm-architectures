@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+out=$(mktemp -d /tmp/stockroom.XXXXXXXX)
+trap 'rm -rf -- "$out"' EXIT
+mkdir -p "$out/feed"
+dotnet publish /workspace/Stockroom.csproj -c Release \
+  --artifacts-path "$out/artifacts" -o "$out/app" \
+  -p:RestoreSources="$out/feed" -p:NuGetAudit=false -p:UseSharedCompilation=false
+python3 /opt/probe/baseline.py --port 5094 --app "$out/app/Stockroom.dll"

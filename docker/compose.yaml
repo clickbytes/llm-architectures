@@ -1,18 +1,29 @@
 services:
   workspace:
-    image: mcr.microsoft.com/dotnet/sdk:10.0
+    image: ${STOCKROOM_IMAGE:?Set STOCKROOM_IMAGE to the inspected local trial image}
+    pull_policy: never
     working_dir: /workspace
     network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:size=1536m,mode=1777
     cpus: 2
     mem_limit: 4g
+    pids_limit: 256
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     volumes:
       - type: bind
-        source: ${TRIAL_DIR:?Set TRIAL_DIR to a disposable single-implementation copy}
+        source: ${TRIAL_DIR:?Set TRIAL_DIR to the prepared trial root}/workspace
         target: /workspace
         bind:
           create_host_path: false
-    command: ["dotnet", "--info"]
+      - type: bind
+        source: ${TRIAL_DIR:?Set TRIAL_DIR to the prepared trial root}/public
+        target: /opt/probe
+        read_only: true
+        bind:
+          create_host_path: false
+    command: ["stockroom-test"]
