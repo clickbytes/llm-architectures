@@ -130,7 +130,7 @@ The scorer consumes evaluator decisions. It does not execute or inspect C# code.
 
 For an applicable frozen USD rate card, see [optional charge calculation](BILLING.md).
 For the capture interface and its trust boundary, see [runner instructions](RUNNER.md).
-Inspect [workspace changes](CHANGES.md) after stopping the agent.
+Inspect [workspace changes](CHANGES.md) and [dependency boundaries](BOUNDARIES.md) after stopping the agent.
 
 ## Reconcile a captured series
 

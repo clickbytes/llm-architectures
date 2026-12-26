@@ -17,7 +17,7 @@ restart persistence. For ModuleApps, pack the
 [framework revision](https://github.com/ppotepa/ModuleApps/commit/a1f8b2d422f830d6a14cd0f97d76b912e9f41f88)
 into a local feed using its tools/Pack.ps1 before restore. Use the in-process host.
 The modular variants use namespace boundaries within a single assembly.
-Those boundaries still require external checks. Do not treat either as compiler enforced.
+Use the [dependency screen](../../benchmark/BOUNDARIES.md) for a limited external check. Do not treat either as compiler enforced.
 
 | Pilot directory | Design |
 |---|---|
