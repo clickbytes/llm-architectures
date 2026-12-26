@@ -1,0 +1,122 @@
+name: Stockroom workspace smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: stockroom
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: stockroom
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/checkout@v6
+        with:
+          repository: ppotepa/ModuleApps
+          # Keep this revision aligned with stockroom.yml.
+          ref: a1f8b2d422f830d6a14cd0f97d76b912e9f41f88
+          path: moduleapps
+          persist-credentials: false
+      - name: Pack ModuleApps into an isolated feed
+        working-directory: moduleapps
+        shell: pwsh
+        run: ./tools/Pack.ps1 -Output "$env:RUNNER_TEMP/stockroom-feed"
+      - name: Build one offline workspace image
+        shell: bash
+        run: |
+          sdk=mcr.microsoft.com/dotnet/sdk:10.0
+          docker pull "$sdk"
+          sdk_revision="$(docker image inspect "$sdk" --format '{{index .RepoDigests 0}}')"
+          DOCKER_BUILDKIT=1 docker build \
+            --build-context "feed=$RUNNER_TEMP/stockroom-feed" \
+            --build-arg "SDK_IMAGE=$sdk_revision" \
+            --tag stockroom-smoke:local docker
+          image_id="$(docker image inspect stockroom-smoke:local --format '{{.Id}}')"
+          printf 'STOCKROOM_IMAGE=%s\n' "$image_id" >> "$GITHUB_ENV"
+      - name: Verify the E000 mounts and run each public probe offline
+        shell: bash
+        run: |
+          staging="$(mktemp -d "$RUNNER_TEMP/stockroom-smoke.XXXXXX")"
+          export STOCKROOM_USER="$(id -u):$(id -g)"
+          manifest="$staging/manifest.json"
+          python3 -B -m benchmark.manifest --calibration --seed 42 > "$manifest"
+          compose=(docker compose --env-file /dev/null --file docker/compose.yaml --project-name stockroom-smoke)
+
+          for design in layered vertical-slice modular-monolith moduleapps; do
+            (
+              printf 'Checking %s\n' "$design"
+              export TRIAL_DIR="$staging/$design"
+              python3 -B -m benchmark.run --manifest "$manifest" \
+                --run-id "CAL-codex-$design" --destination "$TRIAL_DIR" > /dev/null
+
+              trap '"${compose[@]}" down --remove-orphans' EXIT
+              "${compose[@]}" create workspace
+              container="$("${compose[@]}" ps --all --quiet workspace)"
+              python3 -B - "$container" <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          trial = Path(os.environ["TRIAL_DIR"]).resolve(strict=True)
+          workspace = trial / "workspace"
+          probe = trial / "public"
+          if any(not path.is_dir() or path.is_symlink() for path in (workspace, probe)):
+              raise SystemExit("Expected ordinary staged mount directories")
+          metadata = json.loads((trial / "trial.json").read_text(encoding="utf-8"))
+          entries = tuple(workspace.rglob("*"))
+          if (any(path.is_symlink() for path in entries)
+                  or {path.relative_to(workspace).as_posix() for path in entries if path.is_file()}
+                  != set(metadata["sources"])):
+              raise SystemExit("Unexpected contents in the staged workspace")
+          if {path.name for path in probe.iterdir()} != {"baseline.py"}:
+              raise SystemExit("Unexpected contents in the public probe directory")
+          public_probe = probe / "baseline.py"
+          if not public_probe.is_file() or public_probe.is_symlink():
+              raise SystemExit("Expected a regular public probe file")
+
+          inspected = subprocess.check_output(["docker", "inspect", "--type", "container", sys.argv[1]])
+          container, = json.loads(inspected)
+          host = container["HostConfig"]
+          expected_user = f"{os.geteuid()}:{os.getegid()}"
+          if (container["Image"] != os.environ["STOCKROOM_IMAGE"]
+                  or os.geteuid() == 0 or container["Config"]["User"] != expected_user
+                  or container["State"]["Status"] != "created"
+                  or container["Config"]["Cmd"] != ["stockroom-test"]):
+              raise SystemExit("Unexpected image, user, command or container state")
+          if (host["NetworkMode"] != "none" or host["PortBindings"]
+                  or host["PidMode"] or host["IpcMode"] == "host"
+                  or host["Privileged"] or not host["ReadonlyRootfs"]):
+              raise SystemExit("Expected an offline container with private namespaces and a read-only root")
+
+          expected = {
+              "/workspace": (str(workspace), True),
+              "/opt/probe": (str(probe), False),
+          }
+          for mount in container["Mounts"]:
+              if mount["Type"] == "tmpfs" and mount["Destination"] == "/tmp":
+                  continue
+              actual = (mount["Source"], mount["RW"])
+              if mount["Type"] != "bind" or expected.pop(mount["Destination"], None) != actual:
+                  raise SystemExit("Unexpected runtime mount")
+          if expected or set(host["Tmpfs"] or {}) != {"/tmp"}:
+              raise SystemExit("Expected two staged binds and disposable /tmp")
+          PY
+              docker start --attach "$container"
+              test "$(docker inspect --format '{{.State.ExitCode}}' "$container")" -eq 0
+              "${compose[@]}" down --remove-orphans
+              trap - EXIT
+            )
+          done

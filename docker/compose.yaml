@@ -2,6 +2,7 @@ services:
   workspace:
     image: ${STOCKROOM_IMAGE:?Set STOCKROOM_IMAGE to the inspected local trial image}
     pull_policy: never
+    user: "${STOCKROOM_USER:?Set STOCKROOM_USER to the staging Linux user's numeric UID:GID}"
     working_dir: /workspace
     network_mode: none
     read_only: true

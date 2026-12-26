@@ -14,14 +14,20 @@ export STOCKROOM_IMAGE="$(docker image inspect stockroom-lab:local --format '{{.
 
 Use the [trial preparer](../benchmark/RUNNER.md) on a clean checkout. Set
 TRIAL_DIR to its absolute trial **root**. Keep the recorded image ID fixed
-throughout a series. The workspace bind is writable. Never mount a checkout.
+throughout a series. On Linux, stage and launch the trial as the same
+non-root host user. Compose runs as that numeric UID and GID so the user can
+edit staged files with capabilities dropped. Use a Docker daemon that maps
+these IDs directly to the host filesystem. Mount only the staged paths.
 
 ```sh
+export STOCKROOM_USER="$(id -u):$(id -g)"
 docker compose -f docker/compose.yaml config --quiet
 docker compose -f docker/compose.yaml run --rm workspace
 ```
 
-The stockroom-test command builds from the baked package cache in disposable
+The stockroom-test command verifies it can open an existing project file for
+writing, create a file in the workspace and read the public probe from a
+read-only mount. It builds from the baked package cache in disposable
 scratch storage, probes the HTTP service, restarts it and checks persistence.
 The read-only public probe is mounted separately. The default profile tests
 trusted baseline code. Inspect the resolved mounts and image before use.

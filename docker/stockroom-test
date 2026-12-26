@@ -1,5 +1,36 @@
 #!/bin/sh
 set -eu
+
+python3 - <<'PY'
+import errno
+import os
+import tempfile
+from pathlib import Path
+
+workspace = Path("/workspace")
+if os.geteuid() == 0:
+    raise SystemExit("Run stockroom-test as the Linux user that staged the workspace")
+fd = os.open(workspace / "Stockroom.csproj", os.O_WRONLY)
+os.close(fd)
+with tempfile.TemporaryDirectory(prefix=".write-check-", dir=workspace) as directory:
+    marker = Path(directory) / "probe"
+    marker.write_bytes(b"workspace write check\n")
+    if marker.read_bytes() != b"workspace write check\n":
+        raise SystemExit("Could not read the file written to the workspace")
+
+public_probe = Path("/opt/probe/baseline.py")
+with public_probe.open("rb") as stream:
+    stream.read(1)
+try:
+    fd = os.open(public_probe, os.O_WRONLY)
+except OSError as error:
+    if error.errno != errno.EROFS:
+        raise
+else:
+    os.close(fd)
+    raise SystemExit("The public probe must be on a read-only mount")
+PY
+
 out=$(mktemp -d /tmp/stockroom.XXXXXXXX)
 trap 'rm -rf -- "$out"' EXIT
 mkdir -p "$out/feed"
