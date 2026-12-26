@@ -1,9 +1,9 @@
 # LLM-Friendly Architectures
 
-Does the architecture that helps Codex complete a C# change also help Claude Code?
+How many tokens does it take to add a working feature to a stable C# application?
 This study compares coding agents on the same maintenance tasks in functionally
-equivalent .NET applications. We measure correctness first, then cost per
-successful change, regressions and context use.
+equivalent .NET applications. We count tokens spent on failed attempts too.
+Compare Codex and Claude Code separately and check whether savings preserve reliability.
 
 **Design stage.** No trials have run. The [pilot protocol](PILOT.md) assigns
 the same tasks to both agents across layered, vertical-slice, modular monolith
@@ -24,7 +24,8 @@ python -m benchmark.score --demo
 
 The planner prints CSV. The demo uses synthetic observations. Neither calls
 an agent or incurs model charges. The [Docker configuration](docker/README.md) defines a workspace
-for one trial. The application code, agent adapters and evaluator remain to be built.
+for one trial. Four candidate services and a public HTTP probe are included. Live agent execution
+and independent grading still need end-to-end validation. See the [study roadmap](STUDY.md).
 
 This monorepo uses [ResearchGraph](https://github.com/clickbytes/research-boilerplate)
 to track evidence and decisions. Start with `python research.py start` to see open work.

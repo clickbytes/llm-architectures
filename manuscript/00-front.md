@@ -6,4 +6,4 @@ clickbytes
 
 ## Abstract
 
-*Not yet written.* State the question, what the records support and what they do not. An abstract says the results that run against the hypothesis in the same paragraph as those that run for it.
+How many tokens does an autonomous coding agent consume to deliver a correct feature on a stable C# codebase? We propose a paired comparison across architectures using equivalent Stockroom services. Success requires acceptance and regression checks. We count unsuccessful attempts in total token expenditure and separate results by agent configuration. No measured outcomes are available yet.

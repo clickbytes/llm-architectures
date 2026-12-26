@@ -1,6 +1,8 @@
 # Does the effect of architecture depend on the coding agent?
 
-Draft for author review before preregistration. No observations yet.
+Protocol draft under D-0002. No observations yet. The primary metric is total
+tokens per delivered feature on a frozen baseline. See [the study roadmap](STUDY.md)
+and [confirmatory prediction](HYPOTHESIS.md).
 
 Compare Codex and Claude Code on the same C# maintenance requests. Each agent
 works on every implementation. A configuration includes the client, model,
@@ -47,7 +49,7 @@ can measure cumulative changes separately.
 Each task and repetition forms a block with all eight combinations in random
 order. Four architectures × two agents × six tasks × three repetitions give
 144 trials. Save the seed and exact schedule. Use Python 3.10 or later.
-Use a separate calibration task to set equal cost and time caps. Freeze model
+Use a separate calibration task to set equal time caps and, when billed, equal spend caps. Freeze model
 IDs, client versions, tool permissions, prompts, pricing, cache policy, CPU,
 memory, image digest and baseline commits before running. Start a new session
 and a fresh workspace for every trial. No human hints or shared agent memory.
@@ -75,7 +77,7 @@ subtract the layered success rate from the vertical-slice rate within each
 agent, then compare these differences across agents. Repeat for modular versus
 vertical slices and ModuleApps versus modular. Report reversals and average
 differences across tasks. Repetitions do not increase the number of distinct
-tasks. Report total cost divided by successes including failed attempts in
+tasks. Where charges are known, report total cost divided by successes including failed attempts in
 the numerator. With no successes report the spend and zero successes.
 
 Six tasks in one domain support a pilot only. Replicate on new tasks,

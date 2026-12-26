@@ -12,7 +12,7 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | Questions | 1 open or proposed, of 2 |
 | Decisions | 2 in force, 0 superseded |
 | Iterations | 1: 1 running |
-| Sources | 0: none |
+| Sources | 1: 1 extract |
 | Open tasks | 1, of which 1 are blocked or need outside input |
 | Changes, by the way each cut | 0 against, 0 for, 0 neutral |
 
