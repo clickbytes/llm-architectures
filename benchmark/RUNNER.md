@@ -70,6 +70,11 @@ accept exact prompt bytes on stdin, emit one vendor JSON event per stdout
 line, send diagnostics to stderr, and exit zero only for a valid submission.
 On exit, the context manager must stop the sandbox and seal the workspace,
 including after timeout or failure. Provisioning and teardown are untimed.
+A single monotonic deadline covers process creation, prompt dispatch and
+the local process lifetime. The receipt contains started_ns and stopped_ns
+on that host clock. A slow launch consumes the budget. The OS may delay
+process creation or termination, so retain measured overrun and invoke
+cancellation even when the process has just exited.
 
 Dispatch checks the staged inputs before and after provisioning. It reserves
 `attempt.json` exclusively and retains `events.jsonl`, `stderr.log` and

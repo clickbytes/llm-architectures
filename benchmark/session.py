@@ -16,6 +16,8 @@ class Timing:
     stop: str
     wall_s: float
     returncode: int | None
+    started_ns: int
+    stopped_ns: int
 
 
 def capture(argv, prompt, folder, seconds, *, cancel=None):
@@ -32,21 +34,31 @@ def capture(argv, prompt, folder, seconds, *, cancel=None):
     if not isinstance(prompt, bytes) or not prompt:
         raise ValueError("missing prompt bytes")
     with (folder / "events.jsonl").open("xb") as events, (folder / "stderr.log").open("xb") as errors:
-        start = time.monotonic()
+        started = time.monotonic_ns()
         try:
-            result = subprocess.run(argv, input=prompt, stdout=events, stderr=errors,
-                                    timeout=seconds, check=False)
+            with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=events, stderr=errors) as process:
+                try:
+                    remaining = seconds - (time.monotonic_ns() - started) / 1e9
+                    if remaining <= 0:
+                        raise subprocess.TimeoutExpired(argv, seconds)
+                    process.communicate(prompt, timeout=remaining)
+                    code = process.returncode
+                except BaseException:
+                    process.kill()
+                    process.wait()
+                    raise
         except subprocess.TimeoutExpired:
-            elapsed = time.monotonic() - start
-            if cancel is not None:
-                cancel()
-            return Timing("timeout", elapsed, None)
+            code = None
         except BaseException:
             if cancel is not None:
                 cancel()
             raise
-        elapsed = time.monotonic() - start
-        if elapsed > seconds:
-            return Timing("timeout", elapsed, result.returncode)
-        return Timing("submitted" if result.returncode == 0 else "agent_error",
-                      elapsed, result.returncode)
+        stopped = time.monotonic_ns()
+        elapsed = (stopped - started) / 1e9
+        if code is None or elapsed > seconds:
+            if cancel is not None:
+                cancel()
+            stop = "timeout"
+        else:
+            stop = "submitted" if code == 0 else "agent_error"
+        return Timing(stop, elapsed, code, started, stopped)

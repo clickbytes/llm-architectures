@@ -120,6 +120,10 @@ def dispatch(manifest: Path, folder: Path, seconds, provision, *, synthetic, con
 
 def verify_capture(folder, trial, manifest_hash, seconds, result):
     attempt, timing = read(folder / "attempt.json"), read(folder / "timing.json")
+    start, end = timing["started_ns"], timing["stopped_ns"]
+    if (type(start) is not int or type(end) is not int or end < start
+            or (end - start) / 1e9 != timing["wall_s"]):
+        raise ValueError("invalid monotonic capture interval")
     rc = timing["returncode"]
     status = timing["stop"]
     if (status not in ("submitted", "timeout", "agent_error")

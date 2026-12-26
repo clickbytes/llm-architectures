@@ -4,7 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from benchmark.session import capture
 
@@ -63,3 +63,26 @@ for i in range(100):
         self.assertEqual([r["i"] for r in rows], list(range(len(rows))))
         self.assertGreater(rows[-1]["elapsed"], 870)
         print(f"Deadline {timing.wall_s:.3f}s, {len(rows)} consecutive synthetic events retained")
+
+    def test_slow_launch_reduces_remaining_budget_and_late_exit_cancels(self):
+        cancel = Mock()
+        with patch("benchmark.session.subprocess.Popen") as popen, patch(
+                "benchmark.session.time.monotonic_ns", side_effect=[0, 3_000_000_000, 10_000_000_001]):
+            process = popen.return_value.__enter__.return_value
+            process.returncode = 0
+            timing = capture(self.command(""), b"x", self.folder, 10, cancel=cancel)
+        process.communicate.assert_called_once_with(b"x", timeout=7)
+        self.assertEqual(timing.stop, "timeout")
+        self.assertEqual(timing.stopped_ns - timing.started_ns, 10_000_000_001)
+        cancel.assert_called_once_with()
+
+    def test_launch_exhausts_budget_before_prompt(self):
+        cancel = Mock()
+        with patch("benchmark.session.subprocess.Popen") as popen, patch(
+                "benchmark.session.time.monotonic_ns", side_effect=[0, 2_000_000_000, 2_000_000_001]):
+            process = popen.return_value.__enter__.return_value
+            timing = capture(self.command(""), b"x", self.folder, 1, cancel=cancel)
+        process.communicate.assert_not_called()
+        process.kill.assert_called_once_with()
+        self.assertEqual(timing.stop, "timeout")
+        cancel.assert_called_once_with()
