@@ -29,15 +29,14 @@ jobs:
         working-directory: external/moduleapps
         shell: pwsh
         run: ./tools/Pack.ps1 -Output "$env:RUNNER_TEMP/feed"
-      - name: Check HTTP behavior on a fresh database
+      - name: Check HTTP behavior and restart persistence
         env:
           DESIGN: ${{ matrix.design }}
         run: |
+          publish_dir="$(mktemp -d "$RUNNER_TEMP/stockroom-publish.XXXXXX")"
+          trap 'rm -rf -- "$publish_dir"' EXIT
           mkdir -p "$RUNNER_TEMP/feed"
           dotnet publish "implementations/dotnet/$DESIGN/Stockroom.csproj" -c Release \
-            -p:RestoreAdditionalProjectSources="$RUNNER_TEMP/feed" -o "$RUNNER_TEMP/app"
-          cd "$RUNNER_TEMP/app"
-          dotnet Stockroom.dll --urls=http://127.0.0.1:5094 &
-          pid=$!
-          trap 'kill "$pid" || true' EXIT
-          python "$GITHUB_WORKSPACE/benchmark/baseline.py" --port 5094
+            --artifacts-path "$publish_dir/artifacts" \
+            -p:RestoreAdditionalProjectSources="$RUNNER_TEMP/feed" -o "$publish_dir/app"
+          python benchmark/baseline.py --port 5094 --app "$publish_dir/app/Stockroom.dll"

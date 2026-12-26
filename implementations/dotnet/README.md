@@ -8,8 +8,12 @@ with a disposable database. Use the same public probe for each instance.
 python benchmark/baseline.py --port 5094
 ```
 
-The probe mutates the database. Discard it before each trial. The [CI matrix](../../.github/workflows/stockroom.yml)
-publishes each candidate and tests the HTTP contract. For ModuleApps, pack the
+The probe mutates the database. Discard it before each trial. To have the probe
+start and restart a published app against its own disposable database, run
+`python benchmark/baseline.py --port 5094 --app /path/to/Stockroom.dll` with a
+free loopback port. The [CI matrix](../../.github/workflows/stockroom.yml)
+publishes each candidate and uses this mode to test the HTTP contract and
+restart persistence. For ModuleApps, pack the
 [framework revision](https://github.com/ppotepa/ModuleApps/commit/a1f8b2d422f830d6a14cd0f97d76b912e9f41f88)
 into a local feed using its tools/Pack.ps1 before restore. Use the in-process host.
 The modular variants use namespace boundaries within a single assembly.
