@@ -7,6 +7,10 @@ __pycache__/
 *.egg-info/
 dist/
 external/
+benchmark/private/
+**/.env
+**/bin/
+**/obj/
 # build/BRIEF.md and build/paper.md are generated and tracked; printed editions are not.
 build/*.html
 !build/timeline.html

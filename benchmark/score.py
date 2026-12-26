@@ -1,0 +1,140 @@
+"""Validate a complete pilot and print per-cell outcomes and paired contrasts."""
+
+import argparse
+import json
+import math
+import statistics
+from collections import Counter, defaultdict
+from itertools import pairwise
+from pathlib import Path
+
+from benchmark.plan import AGENTS, DESIGNS, TASKS, schedule
+
+
+COUNTS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_tokens",
+          "files_read", "files_changed", "lines_changed", "tool_calls",
+          "failed_builds", "test_runs", "boundary_violations")
+CHECKS = ("built", "acceptance", "regression")
+FIELDS = {"run_id", "wall_s", "cost_usd", "stop", "integrity", *COUNTS, *CHECKS}
+
+
+def number(value):
+    return type(value) in (float, int) and math.isfinite(value) and value >= 0
+
+
+def classify(row, seconds, usd):
+    if not isinstance(row, dict) or set(row) != FIELDS:
+        raise ValueError("unexpected or missing fields")
+    for key in COUNTS:
+        value = row[key]
+        if value is not None and (type(value) is not int or value < 0):
+            raise ValueError(key)
+    for part, total in (("cached_input_tokens", "input_tokens"),
+                        ("reasoning_tokens", "output_tokens")):
+        if row[part] is not None and (row[total] is None or row[part] > row[total]):
+            raise ValueError(part)
+    if not number(row["wall_s"]) or not number(row["cost_usd"]):
+        raise ValueError("wall_s and cost_usd must be finite and nonnegative")
+    if type(row["integrity"]) is not bool:
+        raise ValueError("integrity")
+    if any(row[k] is not None and type(row[k]) is not bool for k in CHECKS):
+        raise ValueError("invalid test results")
+    if row["stop"] not in ("submitted", "timeout", "budget", "agent_error"):
+        raise ValueError("invalid stop reason")
+    if not row["integrity"]:
+        return "integrity"
+    if row["wall_s"] > seconds:
+        return "timeout"
+    if row["cost_usd"] > usd:
+        return "budget"
+    if row["stop"] != "submitted":
+        return row["stop"]
+    if row["built"] is None or (row["built"] and any(row[k] is None for k in CHECKS)):
+        raise ValueError("incomplete evaluation")
+    if not row["built"] and any(row[k] is not None for k in CHECKS[1:]):
+        raise ValueError("tests reported after failed build")
+    return next((k for k in CHECKS if not row[k]), "success")
+
+
+def describe(values):
+    observed = sorted(x for x in values if x is not None)
+    n = len(observed)
+    return {"n": n, "median": statistics.median(observed) if n else None,
+            "p90": observed[math.ceil(0.9 * n) - 1] if n else None}
+
+
+def score(rows, seed, seconds, usd):
+    if not all(number(x) and x > 0 for x in (seconds, usd)):
+        raise ValueError("positive time and spend limits required")
+    pending = {key: (task, agent, design) for key, task, _, agent, design in schedule(seed)}
+    cells = defaultdict(list)
+    wins = Counter()
+    for line, row in enumerate(rows, 1):
+        try:
+            outcome = classify(row, seconds, usd)
+            task, agent, design = pending.pop(row["run_id"])
+        except (KeyError, ValueError, TypeError) as error:
+            raise ValueError(f"row {line}: invalid or duplicate observation ({error})") from error
+        cells[agent, design].append((row, outcome))
+        wins[agent, design, task] += outcome == "success"
+    if pending:
+        raise ValueError(f"missing {len(pending)} trials")
+
+    report = []
+    for (agent, design), observations in sorted(cells.items()):
+        data = [row for row, _ in observations]
+        outcomes = Counter(result for _, result in observations)
+        successes = outcomes["success"]
+        spend = math.fsum(r["cost_usd"] for r in data)
+        report.append({
+            "agent": agent, "architecture": design, "n": len(data),
+            "success_rate": successes / len(data), "outcomes": outcomes,
+            "wins_by_task": {task: wins[agent, design, task] for task in TASKS},
+            "regressions": sum(r["regression"] is False for r in data),
+            "regression_evaluated": sum(r["regression"] is not None for r in data),
+            "spend_usd": spend, "usd_per_success": spend / successes if successes else None,
+            "successful_wall_s": describe([r["wall_s"] for r, o in observations if o == "success"]),
+            "all_attempts": {k: describe([r[k] for r in data])
+                             for k in ("wall_s", "cost_usd", *COUNTS)},
+        })
+    contrasts = []
+    for base, target in pairwise(DESIGNS):
+        delta = {agent: [(wins[agent, target, t] - wins[agent, base, t]) * 100 / 3
+                         for t in TASKS] for agent in AGENTS}
+        means = {agent: statistics.mean(values) for agent, values in delta.items()}
+        contrasts.append({"base": base, "target": target, "mean_pp": means,
+                          "by_task_pp": {a: dict(zip(TASKS, d)) for a, d in delta.items()},
+                          "codex_minus_claude_code_pp": means["codex"] - means["claude-code"]})
+    return {"seed": seed, "seconds": seconds, "usd": usd, "cells": report, "contrasts": contrasts}
+
+
+def demo(seed):
+    for key, task, rep, agent, design in schedule(seed):
+        yield dict.fromkeys(COUNTS) | dict(
+            run_id=key, stop="submitted", integrity=True, built=True,
+            acceptance=rep != 3, regression=True, wall_s=10 * rep, cost_usd=0.1 * rep,
+            input_tokens=1000, cached_input_tokens=200, output_tokens=150)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--demo", action="store_true")
+    source.add_argument("--results", type=Path)
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--seconds", type=float)
+    parser.add_argument("--usd", type=float)
+    args = parser.parse_args()
+    try:
+        if args.demo:
+            if any(x is not None for x in (args.seed, args.seconds, args.usd)):
+                parser.error("demo uses fixed synthetic parameters")
+            result = score(demo(42), 42, 60, 1)
+        else:
+            if None in (args.seed, args.seconds, args.usd):
+                parser.error("supply --seed, --seconds and --usd")
+            with args.results.open(encoding="utf-8-sig") as stream:
+                result = score(map(json.loads, stream), args.seed, args.seconds, args.usd)
+        print(json.dumps({"synthetic": args.demo, **result}, indent=2, allow_nan=False))
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))

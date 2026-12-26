@@ -1,0 +1,110 @@
+# Measuring coding agents on architecture changes
+
+**Draft.** No measured results. [Task cards](tasks.md) cover local edits
+(L1, L2), cross-module changes (K1, K2) and consistency under concurrency
+(S1, S2). Each agent performs each task in each design three times in fresh
+sessions. A trial is one autonomous session, including its internal retries.
+
+## What decides the comparison
+
+1. **Correctness under a common budget.** Divide fully successful trials by
+   all 18 scheduled trials per agent and design. Success requires submission,
+   an intact evaluator, a clean build and every acceptance and regression test
+   passing within both limits. No partial credit or best-of-three selection.
+2. **Cost per successful change.** Sum model charges across all scored attempts
+   and divide by successes. Report spend and an undefined ratio at zero wins.
+   At equal success rates compare this first, then median elapsed time on
+   successful trials. Show the underlying values even when rankings tie.
+3. **Diagnostics.** Report all-attempt median and nearest-rank p90 with observed
+   counts. Short failures can lower median time. Always compare success rates
+   alongside time. Report regression failures over evaluated regression suites
+   separately, including failures also caught by acceptance tests.
+
+For each agent and task compute target minus baseline success in percentage
+points. Compare vertical slices with layers, modular with slices, and ModuleApps
+with modular. Subtract Claude Code's difference from Codex's on the same pair.
+For example, a gain of 20 points for Codex and a loss of 10 for Claude Code
+give a 30-point interaction. A single pooled winner could hide this pattern.
+Report all six task differences and their unweighted mean. Repeat counts
+measure run variability. With six distinct tasks, keep the pilot descriptive.
+Before a larger study, choose a practically meaningful difference and plan
+sample size using variation across tasks. Resample whole tasks with all paired
+observations together for uncertainty intervals in that study.
+
+## Freeze before running
+
+* Save schedule CSV, seed, Python version, baseline commits, prompt and evaluator
+  hashes, container digest, resource limits, host and isolation configuration.
+* Record one configuration per agent with exact client build, model snapshot,
+  reasoning effort, tool allowlist, instructions, cache policy and dated prices.
+  Freeze both for the entire schedule. Start a new series after version drift.
+* Calibrate on a separate change such as adding a read-only SKU count. Check
+  offline builds, logging, billing and timeout enforcement for both agents.
+  Choose equal per-trial wall and USD caps and a total spend ceiling before
+  collecting results. Reserve at least 144 times the per-trial cap plus calibration,
+  provider overrun and retry allowances. Stop before exceeding the ceiling.
+  The example limits below are synthetic. No budget is approved.
+* Use one measured session at a time. Prepare dependencies before the clock.
+  Reset the database and session, disable cross-run memory and prevent access
+  to the parent repository. Keep network credentials on the host. Record
+  provider outages separately. Rerun only verified infrastructure failures
+  under the same run ID, keeping all attempts and separate infrastructure spend.
+  Timeouts, agent crashes, invalid patches and test failures stay in the sample.
+* Verify the baseline passes regressions and fails each new test for the
+  expected reason. Verify a reference solution passes. Freeze deterministic
+  concurrency checks and test timeouts before exposing any tasks.
+
+## Data contract
+
+Collect one JSON object per line in schedule order in a private directory.
+The scorer joins by run ID and rejects missing, duplicate or unplanned trials.
+Archive raw provider usage, monotonic timestamps, patch, test log and the
+frozen manifest separately. Publish only reviewed, sanitized summaries.
+
+```json
+{"run_id":"42-L1-1-codex-layered","stop":"submitted","integrity":true,"built":true,"acceptance":true,"regression":true,"wall_s":42.5,"cost_usd":0.18,"input_tokens":8000,"cached_input_tokens":2000,"output_tokens":900,"reasoning_tokens":null,"files_read":6,"files_changed":2,"lines_changed":22,"tool_calls":9,"failed_builds":1,"test_runs":2,"boundary_violations":0}
+```
+
+| Field | Rule |
+|---|---|
+| run_id | Copy from the frozen schedule. Use one dataset per manifest. |
+| stop | submitted, timeout, budget or agent_error. Enforce caps in the runner. The scorer also rejects success above either limit. |
+| integrity | Boolean from the external evaluator. Fail on interference with tests or evaluation. |
+| built, acceptance, regression | Booleans for each stage. Use null for checks that could not run. After a successful submitted build run both suites independently. |
+| wall_s | Monotonic seconds from task dispatch to submission or stop. Include model, tools, builds and public tests. Exclude provisioning and external grading. |
+| cost_usd | Sum of all model calls at frozen usage rates, including cache writes and reads at their applicable prices. Keep hardware spend separate. No inferred zero for subscriptions. |
+| input_tokens, cached_input_tokens | Total provider input across calls including cached input once. Cached reads are a subset. Preserve cache-write usage separately for billing. |
+| output_tokens, reasoning_tokens | Total provider output including reported reasoning once. Reasoning is a subset. Compare volume primarily within a fixed model and tokenizer. |
+| files_read | Distinct repository paths whose content was returned to the model, including search excerpts. Exclude path listings and build diagnostics. |
+| files_changed, lines_changed | Final patch against baseline including new files. Count additions plus deletions, excluding generated files and binary line counts. |
+| tool_calls, failed_builds, test_runs | Count agent tool invocations, failed compile commands and public test commands. Exclude external grading. |
+| boundary_violations | Distinct new violations identified by a frozen design-specific dependency rule set. Report separately from functional success. |
+
+Use nonnegative integers or null for counts. Null means unavailable. Numeric
+cost and duration are required for this fixed-spend study. Token counts are
+diagnostic and cannot prove correct billing or equivalent information content.
+The scorer checks subset bounds. Adapters must reconcile totals to provider logs.
+
+## Offline commands
+
+Run from the root with Python 3.10 or later. No API credentials required.
+
+```sh
+python benchmark/plan.py --seed 42
+python -m unittest discover -s benchmark
+python -m benchmark.score --demo
+python -m benchmark.score --results benchmark/private/trials.jsonl --seed 42 --seconds 60 --usd 1
+```
+
+The final command illustrates the interface for a complete externally collected
+dataset. Demo mode creates synthetic data in memory and labels it in the report.
+The scorer consumes evaluator decisions. It does not execute or inspect C# code.
+
+## Subsequent benchmarks
+
+Keep separate leaderboards for fault repair (reproduce and fix a seeded bug),
+code comprehension (locate a rule and its callers against a reviewed key),
+refactoring (pass equivalence and dependency checks), and evolution (apply a
+fixed sequence of accepted patches and measure later task cost and regressions).
+Use fresh tasks for tools, DDD and replication studies. Adding agents, models
+or tasks requires a new schedule and scorer version.

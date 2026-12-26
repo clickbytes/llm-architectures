@@ -10,14 +10,20 @@ the same tasks to both agents across layered, vertical-slice, modular monolith
 and ModuleApps designs. The [implementation catalogue](implementations/dotnet/README.md)
 also describes extensions such as tactical DDD.
 
-Preview the randomized schedule with Python.
+See the [measurement protocol](benchmark/README.md) for time and token accounting,
+the [task cards](benchmark/tasks.md) for the changes given to agents and
+[the pilot](PILOT.md) for the paired comparisons.
+
+Preview the randomized schedule and verify the scorer locally with Python.
 
 ```sh
 python benchmark/plan.py --seed 42
+python -m unittest discover -s benchmark
+python -m benchmark.score --demo
 ```
 
-The command writes CSV to standard output. It does not call an agent or incur
-model charges. The [Docker configuration](docker/README.md) defines a workspace
+The planner prints CSV. The demo uses synthetic observations. Neither calls
+an agent or incurs model charges. The [Docker configuration](docker/README.md) defines a workspace
 for one trial. The application code, agent adapters and evaluator remain to be built.
 
 This monorepo uses [ResearchGraph](https://github.com/clickbytes/research-boilerplate)

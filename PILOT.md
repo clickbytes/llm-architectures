@@ -27,6 +27,8 @@ Keep reference patches and held-out tests outside agent workspaces.
 
 ## Six independent changes
 
+Use the [task cards](benchmark/tasks.md) and [scoring protocol](benchmark/README.md).
+
 | ID | Request | Example acceptance check |
 |---|---|---|
 | L1 | Filter history by SKU | Omitting the filter preserves order and content. |
