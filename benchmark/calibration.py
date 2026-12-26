@@ -8,6 +8,7 @@ from benchmark.controller import fingerprint, read
 from benchmark.plan import AGENTS, DESIGNS
 from benchmark.replay import replay
 from benchmark.score import CHECKS
+from benchmark.run import unique_fields, checked_file
 
 
 def validate_grades(folder, result, evaluator_hash):
@@ -57,12 +58,24 @@ def assess(folder: Path, seconds=900):
     config = read(folder / "config.json")
     if config["evaluator_sha256"] != evaluator_hash:
         issues.append("evaluator inventory mismatch")
+    verified_clients = set()
+    ledger_only = []
     for row in report["outcomes"]:
         key = row["id"]
         run = folder / key
         result = read(run / "result.json")
-        if not row["usage_available"] or (run / "events.jsonl").stat().st_size == 0:
+        trace = run / "events.jsonl"
+        checked_file(trace)
+        with trace.open(encoding="utf-8-sig") as stream:
+            first = next((line for line in stream if line.strip()), None)
+        event = json.loads(first, object_pairs_hook=unique_fields) if first else None
+        if (not row["usage_available"] or not isinstance(event, dict)
+                or not isinstance(event.get("type"), str) or not event["type"].strip()):
             issues.append(f"{key} lacks trace or totals")
+        if row["usage_source"] == "stream":
+            verified_clients.add(next(a for a in AGENTS if key.startswith(f"CAL-{a}-")))
+        elif row["usage_source"] == "ledger-only":
+            ledger_only.append(key)
         if not result.get("workspace_sha256"):
             issues.append(f"{key} lacks a sealed submission")
             continue
@@ -74,7 +87,10 @@ def assess(folder: Path, seconds=900):
         for field in ("input_tokens", "output_tokens"):
             if type(bill.get(field)) is not int or bill[field] != row[field]:
                 issues.append(f"{key} unreconciled {field}")
+    for agent in sorted(set(AGENTS) - verified_clients):
+        issues.append(f"{agent} lacks a complete event stream")
     return {"series": "E000", "synthetic": report.get("synthetic"), "issues": issues,
+            "ledger_only": ledger_only,
             "state": "blocked" if issues else "awaiting operator review"}
 
 

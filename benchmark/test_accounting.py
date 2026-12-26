@@ -71,3 +71,13 @@ class AccountingTests(unittest.TestCase):
                        [end | dict(modelUsage={"one": model | dict(outputTokens=10)})]):
             with self.assertRaises(ValueError):
                 normalize("claude-code", events)
+
+    def test_completed_usage_must_agree_with_available_ledger(self):
+        ledger = dict(run_id="first", source="provider-ledger", input_tokens=80, output_tokens=20)
+        result = dict(run_id="first", stop="submitted", reasoning_tokens=10)
+        row = observation(self.trial, result, [self.event], ledger)
+        self.assertIsNone(row["reasoning_tokens"])
+        for bad in (dict(input_tokens=81), dict(output_tokens=0), dict(cached_input_tokens=20),
+                    dict(run_id="other"), dict(source="unknown"), dict(reasoning_tokens=21)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                observation(self.trial, result, [self.event], ledger | bad)

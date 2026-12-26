@@ -45,3 +45,9 @@ tools, billing source, effective isolation and stop behavior against retained
 evidence. The program checks consistency and cannot establish those facts
 from operator-supplied labels. Synthetic captures are always ineligible.
 No command authorizes spending or starts E001.
+
+The summary separates ledger-only interruptions. The ledger restores those
+totals but cannot independently corroborate itself. Each client needs a
+complete measured stream reconciled against the separate ledger. A failed
+feature with a complete submission can meet this requirement. Inspect
+interrupted traces and their billing evidence separately.

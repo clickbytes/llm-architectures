@@ -48,6 +48,7 @@ def diagnose(report):
                 rows.append(dict(agent=agent, base=base, target=target, group=group,
                                  full=contrast(*pair, tasks), omit_one_task=excluded))
     return {"synthetic": report.get("synthetic"), "config_sha256": report.get("config_sha256"),
+            "provenance": report.get("provenance"), "seconds": report["seconds"], "usd": report["usd"],
             "analysis": "descriptive leave-one-task-out", "seed": report["seed"], "comparisons": rows}
 
 

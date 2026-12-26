@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from benchmark.controller import verify_capture
+from benchmark.controller import fingerprint, verify_capture
 from benchmark.run import checked_file, unique_fields, verify_inventory
 from benchmark.score import COUNTS, check_limits, classify, score
 from benchmark.usage import normalize
@@ -14,24 +14,33 @@ def observation(trial, result, events, ledger=None):
     row = dict.fromkeys(COUNTS) | result
     if row["run_id"] != trial["run_id"]:
         raise ValueError("trial ID mismatch")
+    fields = ("input_tokens", "output_tokens", "cached_input_tokens", "reasoning_tokens")
+    if ledger is not None:
+        if (not isinstance(ledger, dict) or ledger.get("run_id") != trial["run_id"]
+                or ledger.get("source") != "provider-ledger"):
+            raise ValueError("ledger must identify the trial")
+        for key in fields:
+            value = ledger.get(key)
+            if value is None and key in fields[2:]:
+                continue
+            if type(value) is not int or value < 0:
+                raise ValueError(f"incomplete ledger: {key}")
+        for part, total in zip(fields[2:], fields[:2]):
+            if ledger.get(part) is not None and ledger[part] > ledger[total]:
+                raise ValueError(f"invalid ledger: {part}")
     if row["stop"] == "submitted":
         totals = normalize(trial["agent"], events)
-    else:
-        # A partial stream cannot establish the bill. Require independent evidence
-        # even if a controller included counters alongside its timeout decision.
-        totals = dict.fromkeys(("input_tokens", "output_tokens", "cached_input_tokens", "reasoning_tokens"))
         if ledger is not None:
-            if ledger.get("run_id") != trial["run_id"] or ledger.get("source") != "provider-ledger":
-                raise ValueError("ledger must identify the interrupted trial")
-            for key in totals:
-                totals[key] = ledger.get(key)
-            for key in ("input_tokens", "output_tokens"):
-                if type(totals[key]) is not int or totals[key] < 0:
-                    raise ValueError(f"incomplete ledger: {key}")
-        else:
-            row.update(totals)
+            for field, measured in totals.items():
+                if ledger.get(field) is not None and ledger[field] != measured:
+                    raise ValueError(f"ledger disagrees with stream: {field}")
+        totals.setdefault("reasoning_tokens", None)
+    else:
+        # Never charge an interrupted prefix as a complete stream.
+        totals = {field: (ledger or {}).get(field) for field in fields}
     for field, measured in totals.items():
-        if row[field] is not None and row[field] != measured:
+        stated = row[field]
+        if measured is not None and stated is not None and (type(stated) is not int or stated != measured):
             raise ValueError(f"{trial['run_id']}: inconsistent {field}")
     row.update(totals)
     return row
@@ -66,11 +75,16 @@ def replay(folder, seconds, usd):
     if len(captures) != 1:
         raise ValueError("mixed session provenance or configuration")
     source = captures.pop()
+    config = folder / "config.json"
+    if source is not None and config.exists() and fingerprint(config) != source[1]:
+        raise ValueError("configuration differs from capture")
     provenance = ({"synthetic": source[0], "config_sha256": source[1]} if source is not None
                   else {"provenance": "external"})
     if calibration:
         return {"series": "E000", **provenance, "outcomes": [
             {"id": row["run_id"], "outcome": classify(row, seconds, usd),
+             "usage_source": ("stream" if row["stop"] == "submitted" else
+                              "ledger-only" if row["input_tokens"] is not None else "unavailable"),
              "input_tokens": row["input_tokens"], "output_tokens": row["output_tokens"],
              "usage_available": all(row[k] is not None for k in ("input_tokens", "output_tokens"))}
             for row in rows]}

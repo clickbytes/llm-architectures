@@ -105,12 +105,14 @@ def dispatch(manifest: Path, folder: Path, seconds, provision, *, synthetic, con
             raise ValueError("inputs changed during provisioning")
         pristine(metadata, workspace)
         timing = session.capture(transport.argv, prompt, folder, seconds, cancel=transport.cancel)
+    seal_error = None
     try:
         submitted = seal(workspace)
-    except ValueError:
+    except (OSError, ValueError) as error:
         # Keep the attempt. Unsafe workspaces cannot be passed to a grader.
         submitted = None
-    receipt = {**asdict(timing), "workspace_sha256": submitted, "events_sha256": fingerprint(folder / "events.jsonl"),
+        seal_error = type(error).__name__
+    receipt = {**asdict(timing), "seal_error": seal_error, "workspace_sha256": submitted, "events_sha256": fingerprint(folder / "events.jsonl"),
                "attempt_sha256": fingerprint(folder / "attempt.json")}
     record(folder / "timing.json", receipt)
     return timing

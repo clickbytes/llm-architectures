@@ -26,8 +26,8 @@ class CalibrationTests(unittest.TestCase):
                 folder.mkdir()
                 self.run_dir = folder
                 counts = dict(input_tokens=42, output_tokens=7)
-                self.report["outcomes"].append(dict(id=key, usage_available=True, **counts))
-                (folder / "events.jsonl").write_text("{}\n")
+                self.report["outcomes"].append(dict(id=key, usage_source="stream", usage_available=True, **counts))
+                (folder / "events.jsonl").write_text('{"type":"result"}\n')
                 result = dict(run_id=key, workspace_sha256="b" * 64, integrity=True,
                               built=True, acceptance=False, regression=True)
                 record(folder / "result.json", result)
@@ -69,3 +69,13 @@ class CalibrationTests(unittest.TestCase):
         self.report["series"] = "E001"
         with self.assertRaises(ValueError):
             self.status()
+
+    def test_partial_bills_cannot_validate_a_client(self):
+        for row in self.report["outcomes"]:
+            if row["id"].startswith("CAL-codex-"):
+                row["usage_source"] = "ledger-only"
+        (self.run_dir / "events.jsonl").write_text("   ")
+        status = self.status()
+        self.assertEqual(len(status["ledger_only"]), 4)
+        self.assertIn("codex lacks a complete event stream", status["issues"])
+        self.assertIn("lacks trace", str(status["issues"]))

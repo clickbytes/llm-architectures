@@ -87,3 +87,11 @@ print(json.dumps({"type":"turn.completed","usage":{
         with patch.object(self, "provision", provision), self.assertRaises(ValueError):
             self.dispatch()
         self.assertFalse((self.trial_dir / "events.jsonl").exists())
+
+    def test_unreadable_submission_retains_timing(self):
+        with patch.object(controller, "seal", side_effect=PermissionError()):
+            timing = self.dispatch()
+        receipt = controller.read(self.trial_dir / "timing.json")
+        self.assertEqual(receipt["wall_s"], timing.wall_s)
+        self.assertIsNone(receipt["workspace_sha256"])
+        self.assertEqual(receipt["seal_error"], "PermissionError")

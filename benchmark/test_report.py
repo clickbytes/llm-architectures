@@ -61,6 +61,7 @@ class ReportTests(unittest.TestCase):
     def test_escapes_external_labels_and_metadata(self):
         report = score(self.trials, 42, 60)
         suspect = '<img src=x onerror="alert(1)">'
+        report["config_sha256"] = suspect
         report["seed"] = suspect
         report["seconds"] = suspect
         report["cells"][0]["outcomes"][suspect] = 2

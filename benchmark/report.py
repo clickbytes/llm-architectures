@@ -154,8 +154,12 @@ meter{width:6em;margin-right:.6em;vertical-align:middle}.margin-loss{color:#9725
             if group == "all":
                 parts.append(diagnostics_table(cells, agent))
         parts.append("</details>")
+    spend = number(report.get("usd"), ",.4f", prefix="$") if report.get("usd") is not None else "none"
+    config = escape(str(configuration)) if configuration else "unavailable"
     parts.append(f"</main><footer>Seed {escape(str(report['seed']))} · "
-                 f"Time cap {escape(str(report['seconds']))} seconds · {label}</footer></body></html>")
+                 f"Time cap {escape(str(report['seconds']))} seconds · {label}<br>"
+                 f"USD cap {spend} · Configuration SHA-256 <code style='overflow-wrap:anywhere'>{config}</code>"
+                 "</footer></body></html>")
     return "\n".join(parts)
 
 
