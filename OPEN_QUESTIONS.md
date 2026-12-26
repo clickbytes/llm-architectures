@@ -4,12 +4,14 @@
 
 Generated from the question records in `questions/`: where the thinking forks, what would close each fork, and what it needs.
 
-## Q-0001 · What is the hypothesis, stated so that an observation could refute it?
+## Q-0002 · Can we measure changes reliably in isolated workspaces?
 
-**Status:** proposed · **Needs:** author · [record](questions/Q-0001.md)
+**Status:** proposed · **Needs:** data · [record](questions/Q-0002.md)
 
-**What would close it.** A formulation in HYPOTHESIS.md with its assumptions recorded as claims of type `assumption`, at least one claim that carries a filled `What would end it`, and a decision that adopts the formulation. It is closed by naming that decision in `answered_by`.
+**Under way in:** I-0001
+
+**What would close it.** Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison.
 
 ## Settled
 
-None yet.
+- [Q-0001](questions/Q-0001.md) · What is the hypothesis, stated so that an observation could refute it? · answered by D-0002

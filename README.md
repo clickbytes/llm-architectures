@@ -84,7 +84,7 @@ Use IDs from your checkout. The [working guide](docs/WORKFLOW.md) follows a ques
 
 ## What the project proposes
 
-The statement of the hypothesis is not written yet.
+For each fixed coding agent configuration, organizing Stockroom by vertical slices instead of technical layers reduces total tokens per accepted local feature by at least 20% without reducing functional success by more than five percentage points. Measure the same changes on frozen cores.
 
 The full formulation, with what is assumed and what would refute it, is in [`HYPOTHESIS.md`](HYPOTHESIS.md).
 
@@ -95,8 +95,8 @@ The full formulation, with what is assumed and what would refute it, is in [`HYP
 ## What is happening now
 
 - No iteration has been closed yet.
+- Under way: [I-0001](iterations/I-0001.md) Validate the experimental harness · running · on the branch `version/0.1`
 - No additional question is ready for the project to take up unaided.
-- Choose the first question for the branch `version/0.1` with the author.
 
 ## What has been overturned
 
@@ -104,13 +104,18 @@ Nothing has been refuted yet.
 
 ## What stands
 
-No claim is recorded yet.
+1 claims stand: 1 assumed.
+
+No claim is derived yet.
+
+- [C-0001](claims/C-0001.md) · assumption, assumed · For each public operation the frozen Stockroom baselines return equivalent HTTP responses and observable inventory state given the same inputs.
 
 ## What is open, and who has to move it
 
 | Needs | Open |
 | --- | --- |
-| author | Q-0001 What is the hypothesis, stated so that an observation could refute it?<br>T-0001 Write the first formulation of the hypothesis and choose the question of the first iteration<br>T-0002 Calibrate trial limits and freeze the comparison before paid runs |
+| active I-0001 | Q-0002 Can we measure changes reliably in isolated workspaces? |
+| author | T-0002 Calibrate trial limits and freeze the comparison before paid runs |
 
 ## Recent versions
 

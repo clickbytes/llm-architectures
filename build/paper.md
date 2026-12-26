@@ -19,6 +19,7 @@ clickbytes
 | Id | Decision | Date |
 | --- | --- | --- |
 | [D-0001](../decisions/D-0001.md) | The project is kept as a research compendium of records, with one validator and generated views | 2026-12-26 |
+| [D-0002](../decisions/D-0002.md) | Adopt paired architecture comparisons under a common time cap | 2026-12-26 |
 
 ## 2. Claims and their evidence
 
@@ -26,7 +27,7 @@ Every claim of this paper is listed here with its type, its status, whether it w
 
 | Id | Claim | Type | Status | Novelty | Against its source |
 | --- | --- | --- | --- | --- | --- |
-| | No claim is recorded yet. | | | | |
+| [C-0001](../claims/C-0001.md) | Pilot baselines expose equivalent behavior | assumption | assumed | unknown | not compared |
 
 ## 3. What is open
 
@@ -34,4 +35,4 @@ The questions this work has not settled, each with what would close it and what 
 
 | Id | Question | Status | Needs or iteration | What would close it |
 | --- | --- | --- | --- | --- |
-| [Q-0001](../questions/Q-0001.md) | What is the hypothesis, stated so that an observation could refute it? | proposed | blocked · author | A formulation in HYPOTHESIS.md with its assumptions recorded as claims of type `assumption`, at least one claim that carries a filled `What would end it`, and a decision that adopts the formulation. It is closed by nami… |
+| [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |

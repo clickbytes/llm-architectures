@@ -8,12 +8,12 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 
 | | |
 | --- | --- |
-| Claims | 0: none |
-| Questions | 1 open or proposed, of 1 |
-| Decisions | 1 in force, 0 superseded |
-| Iterations | 0: none |
+| Claims | 1: 1 assumed |
+| Questions | 1 open or proposed, of 2 |
+| Decisions | 2 in force, 0 superseded |
+| Iterations | 1: 1 running |
 | Sources | 0: none |
-| Open tasks | 2, of which 2 are blocked or need outside input |
+| Open tasks | 1, of which 1 are blocked or need outside input |
 | Changes, by the way each cut | 0 against, 0 for, 0 neutral |
 
 ## What has been overturned
@@ -22,21 +22,20 @@ Nothing yet.
 
 ## What stands
 
-Nothing yet.
+- [C-0001](../claims/C-0001.md) · assumption, assumed · For each public operation the frozen Stockroom baselines return equivalent HTTP responses and observable inventory state given the same inputs.
 
 ## Open questions
 
 | Id | Question | Status | Needs or iteration | What would close it |
 | --- | --- | --- | --- | --- |
-| [Q-0001](../questions/Q-0001.md) | What is the hypothesis, stated so that an observation could refute it? | proposed | blocked · author | A formulation in HYPOTHESIS.md with its assumptions recorded as claims of type `assumption`, at least one claim that carries a filled `What would end it`, and a decision that adopts the formulation. It is closed by nami… |
+| [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
 
 ## Iterations under way
 
-None.
+- [I-0001](../iterations/I-0001.md) · running · Validate the experimental harness · on Q-0002
 
 ## Blocked tasks and tasks needing outside input
 
-- [T-0001](../tasks/T-0001.md) · decide · needs author · Write the first formulation of the hypothesis and choose the question of the first iteration
 - [T-0002](../tasks/T-0002.md) · decide · needs author · Calibrate trial limits and freeze the comparison before paid runs
 
 ## Latest released changes
