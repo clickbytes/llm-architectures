@@ -1,0 +1,52 @@
+# Prepare one Stockroom trial
+
+Run the preparer from the repository root with Python 3.10 or later and Git.
+Use the clean checkout at the inventory's recorded commit. Keep the saved
+inventory in the private series directory. See the [benchmark protocol](README.md#freeze-before-running)
+for the inputs to freeze before calibration or measurement.
+
+Select a row in the E000 calibration or E001 pilot inventory by run ID.
+
+```powershell
+python -B -m benchmark.run --manifest benchmark/private/E001/manifest.json --run-id 42-L1-1-codex-layered --dry-run
+```
+
+The four coordinates also identify one row. The E000 calibration task is
+`CAL` and its repetition is `1`.
+
+```powershell
+python -B -m benchmark.run --manifest benchmark/private/E000/manifest.json --architecture layered --agent codex --task CAL --repetition 1 --dry-run
+```
+
+To prepare files, set `$trialDestination` to an absolute path for a new trial
+directory on the designated build drive. Create its parent directory under
+the project build root first. Keep the destination outside the checkout and
+use ordinary directories throughout its path.
+
+```powershell
+python -B -m benchmark.run --manifest benchmark/private/E001/manifest.json --run-id 42-L1-1-codex-layered --destination $trialDestination
+```
+
+The runner regenerates the inventory and checks its schema, commit, seed,
+schedule, source, prompt and public probe hashes against the saved manifest. It
+rejects symbolic links and Windows reparse points in the baseline trees and
+on paths it uses. A dry run performs the same input verification and prints
+the metadata JSON. Pass `--destination` with `--dry-run` to check that path
+without creating it.
+
+A successful preparation produces four entries under the trial directory.
+
+| Entry | Contents |
+| --- | --- |
+| `workspace/` | The selected design's tracked Stockroom project and source files from the inventory. CRLF line endings are converted to LF, and the runner checks the hash of each copied file. |
+| `prompt.txt` | The selected task prompt in UTF-8 with LF line endings. Its hash matches the trial row. |
+| `public/baseline.py` | The public test probe with LF line endings. Its hash matches the frozen inventory. |
+| `trial.json` | Controller metadata with the series, commit, seed, selected trial row, selected source hashes, manifest and public probe hashes, and the relative workspace, prompt and public probe paths. The command also prints this JSON on success. |
+
+For a future controller, wait for successful preparation, send the contents
+of `prompt.txt`, and mount `workspace/` as the agent's project. Mount
+`public/baseline.py` read-only as `/opt/probe/baseline.py` for `stockroom-test`.
+Keep `trial.json`, the inventory and the private evaluator on the host. Review
+the committed baseline inputs before freezing the inventory. The controller
+controls filesystem and network isolation, dependency staging and database
+reset. The preparer ends after local verification and file preparation.
