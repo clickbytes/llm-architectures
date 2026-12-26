@@ -33,6 +33,22 @@ Before a larger study, choose a practically meaningful difference and plan
 sample size using variation across tasks. Resample whole tasks with all paired
 observations together for uncertainty intervals in that study.
 
+### How much can one task change the comparison?
+
+Run `python -m benchmark.score --demo | python -m benchmark.sensitivity`
+or pipe the scored pilot JSON into the sensitivity command. For each adjacent
+pair, recompute both ratios after leaving out each task and all its repetitions
+from both designs. Report the full contrast first, then show if the direction
+or reliability flag depends on a single card. Preserve missing ratios in the
+full comparison even if omitting the affected card produces a number.
+This descriptive check supplies no confidence bounds or replacement estimates.
+
+One additional failure changes overall success by 100/18 = 5.56 percentage
+points, family success by 100/6 = 16.67 points, and single-task success by
+100/3 = 33.33 points. In this pilot the five-point margin therefore permits
+no net loss of wins at any level. An observed tie leaves uncertainty about
+future tasks. See the [replication plan](../STUDY.md#collection-gates).
+
 ## Freeze before running
 
 * Save schedule CSV, seed, Python version, baseline commits, prompt and evaluator
