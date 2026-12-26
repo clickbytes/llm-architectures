@@ -2,21 +2,32 @@
 # LLM-Friendly Architectures
 
 How many tokens does it take to add a working feature to a stable C# application?
-This study compares coding agents on the same maintenance tasks in functionally
-equivalent .NET applications. We count tokens spent on failed attempts too.
-Compare Codex and Claude Code separately and check whether savings preserve reliability.
+We give Codex and Claude Code the same maintenance tasks on four versions of
+Stockroom, a .NET inventory service. Each trial starts from a fresh copy of the
+selected design. We compare designs within each fixed agent and model.
 
-**Design stage.** No trials have run. The [pilot protocol](PILOT.md) assigns
-the same tasks to both agents across layered, vertical-slice, modular monolith
-and ModuleApps designs. The [implementation catalogue](implementations/dotnet/README.md)
-also describes extensions such as tactical DDD.
+**Tokens per delivered feature** = total input and output tokens across all
+attempts divided by the number of correct deliveries. Failed attempts count
+toward the total. Read the ratio alongside the success rate. Missing usage
+or zero deliveries leaves the ratio undefined.
 
-See the [measurement protocol](benchmark/README.md) for time and token accounting,
-the [task cards](benchmark/tasks.md) for the changes given to agents and
-[the pilot](PILOT.md) for the paired comparisons. The [feature catalogue](benchmark/catalogue.md)
-separates the pilot from potential follow-up work.
+**Design stage.** No model trials have run. The candidates share an HTTP
+contract and SQLite seed data. Equivalence, agent isolation, accounting and
+independent grading still require end-to-end verification.
 
-Preview the randomized schedule and verify the scorer locally with Python.
+| Start here | What to look for |
+|---|---|
+| [C# services](implementations/dotnet/README.md) | Layered, vertical slice, modular monolith and ModuleApps implementations |
+| [Pilot](PILOT.md) and [task cards](benchmark/tasks.md) | Local changes, cross-module work and concurrency requirements |
+| [Measurement protocol](benchmark/README.md) | Token and time accounting, paired comparisons and reliability |
+| [Trial preparation](benchmark/RUNNER.md) and [Docker](docker/README.md) | Isolated inputs, client previews and [Linux smoke checks](docker/CI.md) |
+| [Calibration](benchmark/CALIBRATION.md) | Evidence needed before running the pilot |
+| [Dependency checks](benchmark/BOUNDARIES.md) | Design-specific checks alongside functional results |
+| [Study roadmap](STUDY.md) and [feature catalogue](benchmark/catalogue.md) | Later work including tactical DDD and cumulative changes |
+
+## Try the analysis offline
+
+Run these commands from the repository root with [Python and Git](benchmark/RUNNER.md).
 
 ```sh
 python benchmark/plan.py --seed 42
@@ -24,12 +35,8 @@ python -m unittest discover -s benchmark
 python -m benchmark.score --demo | python -m benchmark.report > ../stockroom-demo.html
 ```
 
-The planner prints CSV. The last command saves a local HTML preview. The demo uses synthetic observations. Neither calls
-an agent or incurs model charges. The [runner](benchmark/RUNNER.md) stages one verified project and prompt.
-The [Docker configuration](docker/README.md) defines a workspace
-for one trial. The [Linux smoke workflow](docker/CI.md) checks offline builds and mounts.
-Four candidate services and a public HTTP probe are included. Live agent execution
-and independent grading still need end-to-end validation. See the [study roadmap](STUDY.md).
+The planner prints CSV. The last command saves a standalone HTML preview
+with synthetic observations. These commands require no model credentials.
 
 This monorepo uses [ResearchGraph](https://github.com/clickbytes/research-boilerplate)
 to track evidence and decisions. Start with `python research.py start` to see open work.
