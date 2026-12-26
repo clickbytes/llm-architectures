@@ -7,7 +7,8 @@ inputs outside the workspace. Freeze prompt bytes before calibration.
 ## Common instructions
 
 Implement the requested change in the supplied C# service. Follow its design,
-add regression tests and run the public tests with the stockroom-test command.
+add Python standard library regression tests under tests/ in the workspace
+and run the public tests with the stockroom-test command.
 Preserve unrelated behavior.
 Leave the patch in the workspace. Do not edit the evaluator or its inputs.
 

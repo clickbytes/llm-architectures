@@ -46,3 +46,28 @@ class AccountingTests(unittest.TestCase):
         for limit in (float("nan"), float("inf"), 0, False):
             with self.assertRaises(ValueError):
                 classify(next(demo(42)), limit, None)
+
+    def test_codex_thread_boundaries_and_partial_breakdown(self):
+        stream = [dict(type="thread.started", thread_id="one"), dict(type="turn.started"), self.event]
+        with self.assertRaises(ValueError):
+            normalize("codex", stream + [dict(type="thread.started", thread_id="two")] + stream[1:])
+        self.event["usage"]["reasoning_output_tokens"] = 14
+        row = normalize("codex", stream + stream[1:])
+        self.assertEqual((row["output_tokens"], row["reasoning_tokens"]), (40, 28))
+        self.assertNotIn("reasoning_tokens", normalize("codex", stream + [stream[1],
+            dict(type="turn.completed", usage=dict(input_tokens=2, output_tokens=7, cached_input_tokens=0))]))
+        self.event["usage"]["reasoning_output_tokens"] = 21
+        with self.assertRaises(ValueError):
+            normalize("codex", stream)
+
+    def test_claude_disallows_nested_and_unreconciled_bills(self):
+        model = dict(inputTokens=11, outputTokens=5, cacheReadInputTokens=8, cacheCreationInputTokens=2)
+        end = dict(type="result", usage=dict(input_tokens=11, output_tokens=5,
+            cache_read_input_tokens=8, cache_creation_input_tokens=2), modelUsage={"one": model})
+        self.assertEqual(normalize("claude-code", [end])["input_tokens"], 21)
+        for events in ([dict(type="assistant", parent_tool_use_id="sub"), end],
+                       [dict(type="assistant", message=dict(content=[dict(type="tool_use", name="Agent")])), end],
+                       [end | dict(modelUsage={"one": model, "two": model})],
+                       [end | dict(modelUsage={"one": model | dict(outputTokens=10)})]):
+            with self.assertRaises(ValueError):
+                normalize("claude-code", events)

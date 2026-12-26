@@ -124,6 +124,15 @@ manifest, other designs or evaluator files to the agent.
 
 Run `python -m benchmark.replay benchmark/private/E001 --seconds 900` on
 the clean recorded commit. Replay checks source, prompt and schedule identity.
+Disable delegation and session resumption in both clients. Use one model per
+trial. Reject multiple Codex threads, recognized delegation events and Claude
+model summaries that disagree with the terminal usage. The parser cannot
+prove isolation from an incomplete export. Keep the original stream including
+cache writes. Only report reasoning when all turns expose that subset.
+See [S-0002](../sources/S-0002.md), [S-0003](../sources/S-0003.md),
+[S-0004](../sources/S-0004.md), [S-0005](../sources/S-0005.md) and
+[S-0006](../sources/S-0006.md) for the scope of the accounting assumptions.
+
 Completed submissions use per-turn Codex usage or a single Claude terminal
 usage summary. Verify the assumed event semantics during calibration before
 relying on live data. Interrupted sessions default to unknown token counts.

@@ -21,6 +21,8 @@ def normalize(agent, events):
     usage = None
     seen_start = False
     pending = False
+    thread = False
+    reasoning = 0
     totals = dict(input_tokens=0, cached_input_tokens=0, output_tokens=0)
     for event in events:
         if not isinstance(event, dict) or not isinstance(event.get("type"), str):
@@ -32,6 +34,14 @@ def normalize(agent, events):
             raise ValueError("events after terminal result")
         last = kind
         if agent == "codex":
+            if kind == "thread.started":
+                if thread or seen_start or usage is not None:
+                    raise ValueError("multiple or misplaced Codex threads")
+                thread = True
+            if kind in ("item.started", "item.completed"):
+                item = event.get("item")
+                if isinstance(item, dict) and item.get("type") == "collab_tool_call":
+                    raise ValueError("delegation outside trial scope")
             if kind == "turn.started":
                 if pending:
                     raise ValueError("unclosed turn")
@@ -44,8 +54,23 @@ def normalize(agent, events):
             usage = event.get("usage")
             if count(usage, "cached_input_tokens") > count(usage, "input_tokens"):
                 raise ValueError("cache exceeds total")
+            if "reasoning_output_tokens" in usage:
+                part = count(usage, "reasoning_output_tokens")
+                if part > count(usage, "output_tokens"):
+                    raise ValueError("reasoning exceeds output")
+                if reasoning is not None:
+                    reasoning += part
+            else:
+                reasoning = None
             for name in totals:
                 totals[name] += count(usage, name)
+        elif event.get("parent_tool_use_id") is not None:
+            raise ValueError("nested Claude event")
+        elif kind == "assistant":
+            for block in event.get("message", {}).get("content", []):
+                if (isinstance(block, dict) and block.get("type") == "tool_use"
+                        and block.get("name") in ("Agent", "Task")):
+                    raise ValueError("delegation outside trial scope")
         elif kind == "result":
             if event.get("is_error", False) is not False or event.get("subtype", "success") != "success":
                 raise ValueError("unsuccessful Claude Code result")
@@ -54,14 +79,29 @@ def normalize(agent, events):
             written = count(usage, "cache_creation_input_tokens")
             totals.update(input_tokens=count(usage, "input_tokens") + cached + written,
                           cached_input_tokens=cached, output_tokens=count(usage, "output_tokens"))
+            if "modelUsage" in event:
+                models = event["modelUsage"]
+                if not isinstance(models, dict) or len(models) != 1:
+                    raise ValueError("expected exactly one Claude model")
+                model = next(iter(models.values()))
+                for key, expected in (("inputTokens", usage["input_tokens"]),
+                                      ("outputTokens", usage["output_tokens"]),
+                                      ("cacheReadInputTokens", cached),
+                                      ("cacheCreationInputTokens", written)):
+                    if count(model, key) != expected:
+                        raise ValueError("Claude model and result usage disagree")
     terminal = "turn.completed" if agent == "codex" else "result"
     if last != terminal or usage is None or pending:
         raise ValueError(f"expected terminal {terminal}")
+    if agent == "codex" and reasoning is not None:
+        totals["reasoning_tokens"] = reasoning
     return totals
 
 
 if __name__ == "__main__":
+    from benchmark.run import unique_fields
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("agent", choices=["codex", "claude-code"])
     args = parser.parse_args()
-    print(json.dumps(normalize(args.agent, map(json.loads, sys.stdin))))
+    print(json.dumps(normalize(args.agent, (json.loads(line, object_pairs_hook=unique_fields) for line in sys.stdin))))
