@@ -95,3 +95,13 @@ print(json.dumps({"type":"turn.completed","usage":{
         self.assertEqual(receipt["wall_s"], timing.wall_s)
         self.assertIsNone(receipt["workspace_sha256"])
         self.assertEqual(receipt["seal_error"], "PermissionError")
+
+    def test_submit_receipt_cannot_be_over_limit(self):
+        self.dispatch()
+        path = self.trial_dir / "timing.json"
+        timing = controller.read(path)
+        timing.update(wall_s=11, stopped_ns=timing["started_ns"] + 11_000_000_000)
+        path.write_text(json.dumps(timing))
+        with self.assertRaisesRegex(ValueError, "transport exit"):
+            controller.verify_capture(self.trial_dir, {"run_id": self.run_id}, "f" * 64, 10,
+                                      dict(wall_s=11, stop="submitted"))

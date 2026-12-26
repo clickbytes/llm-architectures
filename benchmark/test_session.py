@@ -58,7 +58,7 @@ for i in range(100):
         timing = capture(self.command(script), b"timing fixture", self.folder, 900, cancel=cancel)
         cancel.assert_called_once_with()
         self.assertEqual(timing.stop, "timeout")
-        self.assertGreaterEqual(timing.wall_s, 899)
+        self.assertGreaterEqual(timing.wall_s, 900)
         self.assertLess(timing.wall_s, 905)
         rows = [json.loads(line) for line in (self.folder / "events.jsonl").read_text().splitlines()]
         self.assertEqual([r["i"] for r in rows], list(range(len(rows))))
@@ -111,6 +111,7 @@ for i in range(100):
             expired = subprocess.TimeoutExpired("fixture", 1)
             process.communicate.side_effect = expired
             process.wait.side_effect = [expired, expired, 1]
+            cancel.side_effect = lambda: self.assertEqual(process.wait.call_count, 3)
             timing = capture(self.command(""), b"x", self.folder, 1, cancel=cancel)
         self.assertEqual(timing.stop, "timeout")
         self.assertEqual(timing.wall_s, 1.001)

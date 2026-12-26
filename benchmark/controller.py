@@ -130,6 +130,7 @@ def verify_capture(folder, trial, manifest_hash, seconds, result):
             or (rc is not None and type(rc) is not int)
             or (status == "submitted" and rc != 0)
             or (status == "agent_error" and rc in (0, None))
+            or (status != "timeout" and timing["wall_s"] > seconds)
             or (status == "timeout" and timing["wall_s"] < seconds)):
         raise ValueError("inconsistent transport exit")
     check_limits(attempt["seconds"], None)
