@@ -41,7 +41,20 @@ def capture(argv, prompt, folder, seconds, *, cancel=None):
                     remaining = seconds - (time.monotonic_ns() - started) / 1e9
                     if remaining <= 0:
                         raise subprocess.TimeoutExpired(argv, seconds)
-                    process.communicate(prompt, timeout=remaining)
+                    try:
+                        process.communicate(prompt, timeout=remaining)
+                    except subprocess.TimeoutExpired:
+                        # Some OS wait APIs round down. Output already goes to files,
+                        # so after stdin delivery we can wait without pipe deadlock.
+                        while True:
+                            left = seconds - (time.monotonic_ns() - started) / 1e9
+                            if left <= 0:
+                                raise
+                            try:
+                                process.wait(timeout=left)
+                                break
+                            except subprocess.TimeoutExpired:
+                                continue
                     code = process.returncode
                 except BaseException:
                     process.kill()

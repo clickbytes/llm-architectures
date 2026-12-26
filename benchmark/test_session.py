@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -85,4 +86,33 @@ for i in range(100):
         process.communicate.assert_not_called()
         process.kill.assert_called_once_with()
         self.assertEqual(timing.stop, "timeout")
+        cancel.assert_called_once_with()
+
+    def test_early_os_timeout_does_not_cancel_a_submission_before_deadline(self):
+        cancel = Mock()
+        clock = [0, 0, 992_000_000, 998_000_000]
+        with patch("benchmark.session.subprocess.Popen") as popen, patch(
+                "benchmark.session.time.monotonic_ns", side_effect=clock):
+            process = popen.return_value.__enter__.return_value
+            process.communicate.side_effect = subprocess.TimeoutExpired("fixture", 1)
+            process.returncode = 0
+            timing = capture(self.command(""), b"x", self.folder, 1, cancel=cancel)
+        self.assertAlmostEqual(process.wait.call_args.kwargs["timeout"], .008)
+        self.assertEqual(timing.stop, "submitted")
+        process.kill.assert_not_called()
+        cancel.assert_not_called()
+
+    def test_repeated_early_timeouts_stop_at_the_monotonic_deadline(self):
+        cancel = Mock()
+        clock = [0, 0, 990_000_000, 997_000_000, 1_000_000_000, 1_001_000_000]
+        with patch("benchmark.session.subprocess.Popen") as popen, patch(
+                "benchmark.session.time.monotonic_ns", side_effect=clock):
+            process = popen.return_value.__enter__.return_value
+            expired = subprocess.TimeoutExpired("fixture", 1)
+            process.communicate.side_effect = expired
+            process.wait.side_effect = [expired, expired, 1]
+            timing = capture(self.command(""), b"x", self.folder, 1, cancel=cancel)
+        self.assertEqual(timing.stop, "timeout")
+        self.assertEqual(timing.wall_s, 1.001)
+        process.kill.assert_called_once_with()
         cancel.assert_called_once_with()
