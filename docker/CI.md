@@ -13,7 +13,9 @@ selects one CAL row per Stockroom design and delegates staging to
 [`benchmark.run`](../benchmark/RUNNER.md). Each staged container uses the same
 locally built image ID. Each runs with the staging user's numeric UID and
 GID. Before starting it, the workflow inspects the image, user, command,
-network mode, published ports and mount list. The only host
+network mode, published ports and mount list. The [runtime check](../benchmark/isolation.py)
+also verifies the two CPU quota, 4 GiB memory cap, 256 process limit,
+dropped capabilities and the no-new-privileges setting. The only host
 binds are the selected project's writable workspace and the read-only public
 probe directory. The inventory, prompt and trial metadata stay on the
 runner's host filesystem. Container scratch space uses `/tmp` on tmpfs.
