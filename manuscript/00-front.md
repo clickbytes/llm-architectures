@@ -1,4 +1,4 @@
-# Research Boilerplate
+# LLM-Friendly Architectures
 
 clickbytes
 
