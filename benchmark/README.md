@@ -126,8 +126,13 @@ Run `python -m benchmark.replay benchmark/private/E001 --seconds 900` on
 the clean recorded commit. Replay checks source, prompt and schedule identity.
 Completed submissions use per-turn Codex usage or a single Claude terminal
 usage summary. Verify the assumed event semantics during calibration before
-relying on live data. For interrupted sessions use independently reconciled
-totals only. If a timeout omits final billing, leave counts null.
+relying on live data. Interrupted sessions default to unknown token counts.
+To recover an interrupted bill, store an independently reconciled ledger.json
+beside result.json with matching run_id, source set to "provider-ledger",
+input_tokens and output_tokens, plus cached_input_tokens and reasoning_tokens
+when known. Retain the original receipt privately for review. A source label
+alone does not verify the provider's bill. Never submit the completed prefix
+of a failed stream as the full session.
 E000 replay reports outcomes and coverage without pooling them with E001.
 
 ## Subsequent benchmarks

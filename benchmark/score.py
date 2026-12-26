@@ -22,7 +22,13 @@ def number(value):
     return type(value) in (float, int) and math.isfinite(value) and value >= 0
 
 
+def check_limits(seconds, usd):
+    if not number(seconds) or seconds <= 0 or (usd is not None and (not number(usd) or usd <= 0)):
+        raise ValueError("positive time and spend limits required")
+
+
 def classify(row, seconds, usd):
+    check_limits(seconds, usd)
     if not isinstance(row, dict) or set(row) != FIELDS:
         raise ValueError("unexpected or missing fields")
     for key in COUNTS:
@@ -79,8 +85,7 @@ def efficiency(observations):
 
 
 def score(rows, seed, seconds, usd=None):
-    if not number(seconds) or seconds <= 0 or (usd is not None and (not number(usd) or usd <= 0)):
-        raise ValueError("positive time and spend limits required")
+    check_limits(seconds, usd)
     pending = {key: (task, agent, design) for key, task, _, agent, design in schedule(seed)}
     cells = defaultdict(list)
     groups = defaultdict(list)

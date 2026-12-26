@@ -4,40 +4,56 @@ import argparse
 import json
 from pathlib import Path
 
-from benchmark.manifest import inventory
-from benchmark.score import COUNTS, classify, score
+from benchmark.run import checked_file, unique_fields, verify_inventory
+from benchmark.score import COUNTS, check_limits, classify, score
 from benchmark.usage import normalize
 
 
-def observation(trial, result, events):
+def observation(trial, result, events, ledger=None):
     row = dict.fromkeys(COUNTS) | result
     if row["run_id"] != trial["run_id"]:
         raise ValueError("trial ID mismatch")
     if row["stop"] == "submitted":
         totals = normalize(trial["agent"], events)
-        for field, measured in totals.items():
-            if row[field] is not None and row[field] != measured:
-                raise ValueError(f"{trial['run_id']}: inconsistent {field}")
-        row.update(totals)
-    # Interrupted streams can omit the final bill. Only independently reconciled
-    # counts in result.json are usable in that case. Missing counts remain null.
+    else:
+        # A partial stream cannot establish the bill. Require independent evidence
+        # even if a controller included counters alongside its timeout decision.
+        totals = dict.fromkeys(("input_tokens", "output_tokens", "cached_input_tokens", "reasoning_tokens"))
+        if ledger is not None:
+            if ledger.get("run_id") != trial["run_id"] or ledger.get("source") != "provider-ledger":
+                raise ValueError("ledger must identify the interrupted trial")
+            for key in totals:
+                totals[key] = ledger.get(key)
+            for key in ("input_tokens", "output_tokens"):
+                if type(totals[key]) is not int or totals[key] < 0:
+                    raise ValueError(f"incomplete ledger: {key}")
+        else:
+            row.update(totals)
+    for field, measured in totals.items():
+        if row[field] is not None and row[field] != measured:
+            raise ValueError(f"{trial['run_id']}: inconsistent {field}")
+    row.update(totals)
     return row
 
 
 def replay(folder, seconds, usd):
     def read(path):
-        return json.loads(path.read_text(encoding="utf-8-sig"))
+        checked_file(path)
+        return json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_fields)
 
-    manifest = read(folder / "manifest.json")
+    check_limits(seconds, usd)
+    folder = folder.absolute()
+    manifest, _ = verify_inventory(folder / "manifest.json")
     calibration = manifest["series"] == "E000"
-    expected = inventory(manifest["seed"], calibration)
-    if manifest != expected:
-        raise ValueError("manifest differs from checkout, schedule or prompt hashes")
     rows = []
-    for trial in expected["trials"]:
+    for trial in manifest["trials"]:
         run = folder / trial["run_id"]
+        result = read(run / "result.json")
+        ledger = run / "ledger.json"
+        checked_file(run / "events.jsonl")
         with (run / "events.jsonl").open(encoding="utf-8-sig") as stream:
-            row = observation(trial, read(run / "result.json"), map(json.loads, stream))
+            events = (json.loads(line, object_pairs_hook=unique_fields) for line in stream)
+            row = observation(trial, result, events, read(ledger) if ledger.exists() else None)
         rows.append(row)
     if calibration:
         return {"series": "E000", "outcomes": [
