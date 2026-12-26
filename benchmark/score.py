@@ -108,11 +108,13 @@ def score(rows, seed, seconds, usd=None):
         data = [row for row, _ in observations]
         outcomes = Counter(result for _, result in observations)
         successes = outcomes["success"]
+        overruns = [r["wall_s"] - seconds for r in data if r["wall_s"] > seconds]
         spend = (math.fsum(r["cost_usd"] for r in data)
                  if all(r["cost_usd"] is not None for r in data) else None)
         report.append({
             "agent": agent, "architecture": design, "n": len(data),
             "success_rate": successes / len(data), "outcomes": outcomes,
+            "wall_overrun": {**describe(overruns), "max_s": max(overruns, default=None)},
             "wins_by_task": {task: wins[agent, design, task] for task in TASKS},
             "repeat_success_rate": sum(wins[agent, design, t] == 3 for t in TASKS) / len(TASKS),
             "efficiency": {g: efficiency(groups[agent, design, g])

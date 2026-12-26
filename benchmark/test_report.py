@@ -69,3 +69,19 @@ class ReportTests(unittest.TestCase):
         output = render(report)
         self.assertNotIn(suspect, output)
         self.assertIn("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;", output)
+
+    def test_timer_overruns_are_retained_even_when_integrity_fails(self):
+        for row in self.trials:
+            if row["run_id"].endswith("-codex-layered"):
+                row["wall_s"] = 60.0
+                if "-K1-1-" in row["run_id"]:
+                    row.update(wall_s=85.25, integrity=False)
+                if "-S2-2-" in row["run_id"]:
+                    row.update(wall_s=61.75, stop="timeout")
+        report = score(self.trials, 42, 60)
+        cell = next(cell for cell in report["cells"]
+                    if cell["agent"] == "codex" and cell["architecture"] == "layered")
+        self.assertEqual(cell["wall_overrun"], dict(n=2, median=13.5, p90=25.25, max_s=25.25))
+        self.assertEqual(cell["outcomes"]["timeout"], 1)
+        self.assertEqual(cell["outcomes"]["integrity"], 1)
+        self.assertIn("<td>2/18</td><td>25.250</td>", render(report))

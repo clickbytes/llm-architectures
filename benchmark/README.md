@@ -21,6 +21,10 @@ sessions. A trial is one autonomous session, including its internal retries.
    counts. Short failures can lower median time. Always compare success rates
    alongside time. Report regression failures over evaluated regression suites
    separately, including failures also caught by acceptance tests.
+   Report the number of attempts with measured wall time above the limit
+   and the maximum excess. Keep actual times, including termination delays,
+   even when integrity failure takes precedence over timeout. A controller
+   deadline cannot guarantee that every external worker stops immediately.
 
 For each agent and task compute target minus baseline success in percentage
 points. Compare vertical slices with layers, modular with slices, and ModuleApps

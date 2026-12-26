@@ -66,6 +66,7 @@ def diagnostics_table(cells, agent):
         repeat = cell.get("repeat_success_rate")
         all_attempts = cell.get("all_attempts") or {}
         wall = all_attempts.get("wall_s") or {}
+        over = cell.get("wall_overrun") or {}
         failures = [f"{escape(FAILURES.get(cause, cause))} {number(count, ',.0f')}"
                     for cause, count in sorted((cell.get("outcomes") or {}).items()) if cause != "success" and count]
         rows.append((design, (
@@ -74,10 +75,12 @@ def diagnostics_table(cells, agent):
             ratio(wall.get("n"), cell.get("n")), number(wall.get("median"), ",.1f"), number(wall.get("p90"), ",.1f"),
             ratio(cell.get("regressions"), cell.get("regression_evaluated")),
             " · ".join(failures) if failures else ("None" if cell.get("outcomes") else MISSING),
+            ratio(over.get("n"), cell.get("n")), number(over.get("max_s"), ",.3f"),
         )))
     return table(f"{AGENT_NAMES[agent]} diagnostics across all attempts",
                  ("Architecture", "Tasks with 3/3 wins", "USD / win", "Wall times captured", "Median wall (s)",
-                  "p90 wall (s)", "Regression failures / evaluated", "Failure causes"), rows)
+                  "p90 wall (s)", "Regression failures / evaluated", "Failure causes",
+                  "Over cap / attempts", "Max excess (s)"), rows)
 
 
 def success_points(contrast, agent, group):
