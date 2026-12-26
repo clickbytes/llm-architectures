@@ -106,3 +106,33 @@ timeout and process error. Replay checks that incomplete token coverage
 blocks efficiency estimates, then tests recovery using synthetic ledger
 entries. The fixtures replace inventory and project inputs. Neither check
 exercises a real model, grading service or provider.
+
+## Client argument review
+
+Inspect the proposed argument vectors without launching a model. The sample
+model identifiers are placeholders. Use the actual pinned snapshots and
+supported effort values selected for the series.
+
+```sh
+python -B -m benchmark.clients codex --model example-codex --effort high
+python -B -m benchmark.clients claude-code --model example-claude --effort high
+```
+
+The preview contains arguments only. Resolve the trusted executable inside
+the isolated client environment, use the staged project as its working
+directory, pass arguments as separate values and send the task on stdin.
+Never execute the printed JSON as shell input. A site-specific bridge must
+own isolation, authorization and teardown. No live bridge is bundled.
+
+Local help was inspected for Codex CLI 0.180.0 and Claude Code 2.1.358. See
+[S-0007](../sources/S-0007.md) and [S-0008](../sources/S-0008.md).
+Check help again in the pinned client images. The presets request fresh
+sessions and JSON events. Neither guarantees comparable permissions.
+Claude Code requests file tools and approval for the public test command.
+Codex requests a workspace sandbox, which may permit more shell operations.
+Validate that both can read, search, edit and run the same public probe.
+Enforce the protocol in the outer environment. Check for additional tools,
+hooks, built-in integrations, network access, memory and delegated jobs.
+Record the effective tool lists, any asymmetries and reasoning settings.
+An effort label has no shared quantitative meaning across models. A difference
+between these configurations includes client and model effects.
