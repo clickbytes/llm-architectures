@@ -3,6 +3,7 @@ import unittest
 from benchmark.score import classify, demo, score
 from benchmark.usage import normalize
 from benchmark.replay import observation
+from benchmark.report import render
 
 
 class ScoreTests(unittest.TestCase):
@@ -62,6 +63,12 @@ class ScoreTests(unittest.TestCase):
             self.assertEqual(cell["all_attempts"]["wall_s"]["p90"], 30)
             self.assertEqual(cell["successful_wall_s"]["median"], 15)
             self.assertEqual(cell["all_attempts"]["files_read"]["n"], 0)
+
+    def test_report(self):
+        html = render(self.run_score() | {"synthetic": True})
+        self.assertIn("Synthetic demonstration", html)
+        self.assertEqual(html.count("<details"), 10)
+        self.assertIn("1,725", html)
 
     def test_zero_success_and_regressions(self):
         for row in self.rows:

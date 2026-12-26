@@ -101,11 +101,15 @@ python -m benchmark.usage codex < benchmark/private/events.jsonl
 python -m benchmark.score --results benchmark/private/trials.jsonl --seed 42 --seconds 900
 python -m unittest discover -s benchmark
 python -m benchmark.score --demo
+python -m benchmark.score --demo | python -m benchmark.report
 python -m benchmark.score --results benchmark/private/trials.jsonl --seed 42 --seconds 60 --usd 1
 ```
 
 The final command illustrates the interface for a complete externally collected
 dataset. Demo mode creates synthetic data in memory and labels it in the report.
+The report command prints standalone UTF-8 HTML. Redirect it to an HTML file
+in the lab reports directory. The expandable sections break down each family
+and task. Bar scales are local to one agent and section.
 The scorer consumes evaluator decisions. It does not execute or inspect C# code.
 
 ## Reconcile a captured series
