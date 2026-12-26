@@ -35,6 +35,10 @@ class ContainerTests(unittest.TestCase):
 
     def test_expected_and_changed_runtime(self):
         self.check(self.container)
+        with self.assertRaises(SystemExit):
+            self.check(self.container | {"Config": self.container["Config"] | {"Entrypoint": ["custom"]}})
+        with self.assertRaises(SystemExit):
+            self.check(self.container | {"HostConfig": self.container["HostConfig"] | {"IpcMode": "container:other"}})
         for key, value in dict(NetworkMode="bridge", PidMode="host", IpcMode="host", Privileged=True,
                                ReadonlyRootfs=False, Tmpfs={}, NanoCpus=0, PidsLimit=0, Memory=0,
                                CapAdd=["CHOWN"], CapDrop=[], SecurityOpt=[]).items():

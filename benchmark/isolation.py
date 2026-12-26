@@ -31,10 +31,11 @@ def verify(container, trial, image, expected_user):
     if (container["Image"] != image
             or expected_user.split(":")[0] == "0" or container["Config"]["User"] != expected_user
             or container["State"]["Status"] != "created"
+            or container["Config"].get("Entrypoint")
             or container["Config"]["Cmd"] != ["stockroom-test"]):
         raise SystemExit("Unexpected image, user, command or container state")
     if (host["NetworkMode"] != "none" or host.get("PortBindings")
-            or host.get("PidMode") or host["IpcMode"] == "host"
+            or host.get("PidMode") or host["IpcMode"] != "private"
             or host["Privileged"] or not host["ReadonlyRootfs"]):
         raise SystemExit("Expected an offline container with private namespaces and a read-only root")
 
