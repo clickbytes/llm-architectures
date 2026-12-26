@@ -11,6 +11,7 @@ benchmark/private/
 **/.env
 **/bin/
 **/obj/
+stock.db*
 # build/BRIEF.md and build/paper.md are generated and tracked; printed editions are not.
 build/*.html
 !build/timeline.html

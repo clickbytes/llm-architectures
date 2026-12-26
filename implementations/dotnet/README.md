@@ -1,6 +1,19 @@
 # C# implementation catalogue
 
-One directory per implementation in this repository. These are planned designs.
+One directory per implementation in this repository. Candidates share the same SQLite schema, seed stock and contracts.
+Each is a standalone .NET 10 web project. Start in an empty writable working directory
+with a disposable database. Use the same public probe for each instance.
+
+```sh
+python benchmark/baseline.py --port 5094
+```
+
+The probe mutates the database. Discard it before each trial. The [CI matrix](../../.github/workflows/stockroom.yml)
+publishes each candidate and tests the HTTP contract. For ModuleApps, pack the
+[framework revision](https://github.com/ppotepa/ModuleApps/commit/a1f8b2d422f830d6a14cd0f97d76b912e9f41f88)
+into a local feed using its tools/Pack.ps1 before restore. Use the in-process host.
+The modular variants use namespace boundaries within a single assembly.
+Those boundaries still require external checks. Do not treat either as compiler enforced.
 
 | Pilot directory | Design |
 |---|---|
