@@ -39,7 +39,7 @@ if name == "create":
     image, *command = args
     path, _, options = flags["--tmpfs"].partition(":")
     data = dict(Id=uuid.uuid4().hex, Image=image, State=dict(Status="created", ExitCode=0, Error=""), Mounts=mounts,
-                Config=dict(User=flags["--user"], Cmd=command, Entrypoint=None),
+                Config=dict(User=flags["--user"], Cmd=command, Entrypoint=None), Environment=flags.get("--env"),
                 HostConfig=dict(NetworkMode=flags["--network"], IpcMode=flags["--ipc"], Privileged=False,
                     PidMode="", ReadonlyRootfs=flags.get("--read-only", False), Tmpfs={path: options},
                     NanoCpus=int(flags["--cpus"]) * 10**9, Memory=int(flags["--memory"][:-1]) * 1024**3,
@@ -183,7 +183,9 @@ class BridgeTests(WorkspaceFixture):
                            for container in self.created()]
         self.assertEqual(agent, {"/workspace": (str(self.folder / "workspace"), True),
                                  "/opt/probe": (str(self.folder / "public"), False),
-                                 "/opt/client": (str(self.tools), False)})
+                                 "/opt/client": (str(self.tools), False),
+                                 "/state": (str(self.folder / "state"), True)})
+        self.assertEqual([container["Environment"] for container in self.created()], ["CODEX_HOME=/state", None, None])
         self.assertEqual(len(graders), 2)
         for mounts in graders:
             self.assertEqual(set(mounts), {"/submission", "/opt/evaluator"})
@@ -202,9 +204,9 @@ class BridgeTests(WorkspaceFixture):
 
     def test_client_mount_and_command_are_checked(self):
         verify = self.docker.verify
-        for change in (dict(client=("python3", "other.py")), dict(tools=self.host)):
+        for change in (dict(client=("python3", "other.py")), dict(tools=self.host), dict(trial=self.host)):
             def changed(identifier, trial, client, tools):
-                return verify(identifier, trial, *(dict(client=client, tools=tools) | change).values())
+                return verify(identifier, *(dict(trial=trial, client=client, tools=tools) | change).values())
             with (self.subTest(change=change), patch.object(bridge.Docker, "verify", side_effect=changed),
                   self.assertRaisesRegex(ValueError, "unexpected client")):
                 self.trial(SUBMIT)

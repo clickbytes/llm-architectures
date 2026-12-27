@@ -115,7 +115,10 @@ objection remains. A synthetic series always keeps two kinds. It lacks live
 controller evidence, and each trial lacks a usage receipt.
 
 The agent container has the limits of [docker/compose.yaml](../docker/compose.yaml),
-the workspace, and read-only mounts of the public probe and the client. The bridge
+the workspace, and read-only mounts of the public probe and the client. It can also write to
+`/state`, the settings directory of the client, which stays in the trial as `state`. Codex
+keeps the session file there that `benchmark.reading` and `benchmark.usage` need. The agent
+can change that directory, so treat it as a client log. The bridge
 verifies the created container with [benchmark.isolation](isolation.py) before
 the client and the clock start. The client is the first process of the container,
 so its exit or the deadline ends every other process. The container is then

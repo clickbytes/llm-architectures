@@ -19,6 +19,10 @@ from benchmark.plan import AGENTS
 HERE = Path(__file__).resolve().parent
 CLIENT = "/opt/client"
 EVALUATOR = "/opt/evaluator"
+# Each client keeps its settings and session files here. They outlive the container, because only the
+# session file of Codex counts its requests. The agent can change them, so they are not independent evidence.
+STATE = "/state"
+HOMES = {"codex": "CODEX_HOME", "claude-code": "CLAUDE_CONFIG_DIR"}
 GRADING_SECONDS = 900
 # The limits of docker/compose.yaml. benchmark.isolation checks the container that Docker made of them.
 PROFILE = ("--pull", "never", "--network", "none", "--ipc", "private", "--read-only",
@@ -88,7 +92,7 @@ class Docker:
         return container
 
     @contextmanager
-    def container(self, binds, command):
+    def container(self, binds, command, environment=()):
         """Create a stopped container and remove it, with everything still running in it, on exit."""
         mounts = []
         for source, target, writable in binds:
@@ -96,7 +100,8 @@ class Docker:
                 raise ValueError(f"unsupported character in mount source: {source}")
             mounts += ["--mount", f"type=bind,source={source},target={target}" + ("" if writable else ",readonly")]
         identifier = self.call("create", "--interactive", "--name", f"bridge-{secrets.token_hex(6)}",
-                               "--user", self.user, *PROFILE, *mounts, self.image, *command)
+                               "--user", self.user, *PROFILE, *mounts,
+                               *(part for setting in environment for part in ("--env", setting)), self.image, *command)
         try:
             yield identifier
         finally:
@@ -114,11 +119,12 @@ class Docker:
         return state
 
     def verify(self, identifier, trial, client, tools):
-        """Check the client command and mount here and everything else with the shared profile check."""
+        """Check the client command and its two mounts here and everything else with the shared profile check."""
         container = self.inspect(identifier)
-        extra = [mount for mount in container["Mounts"] if mount["Destination"] == CLIENT]
+        extra = [mount for mount in container["Mounts"] if mount["Destination"] in (CLIENT, STATE)]
         if (container["Config"]["Cmd"] != list(client)
-                or [(mount["Type"], mount["Source"], mount["RW"]) for mount in extra] != [("bind", str(tools), False)]):
+                or sorted((mount["Destination"], mount["Type"], mount["Source"], mount["RW"]) for mount in extra)
+                != [(CLIENT, "bind", str(tools), False), (STATE, "bind", str(trial / "state"), True)]):
             raise ValueError("unexpected client command or mount")
         isolation.verify(container | {
             "Config": container["Config"] | {"Cmd": ["stockroom-test"]},
@@ -131,8 +137,10 @@ class Docker:
         def agent(name, workspace, probe):
             trial = workspace.parent
             isolation.check_staging(trial)
-            binds = ((workspace, "/workspace", True), (probe, "/opt/probe", False), (tools, CLIENT, False))
-            with self.container(binds, client) as identifier:
+            (trial / "state").mkdir()
+            binds = ((workspace, "/workspace", True), (probe, "/opt/probe", False), (tools, CLIENT, False),
+                     (trial / "state", STATE, True))
+            with self.container(binds, client, [f"{HOMES[name]}={STATE}"]) as identifier:
                 created = self.verify(identifier, trial, client, tools)
                 # The client is the first process of the container. Its exit ends all others.
                 yield controller.Transport((*self.command, "start", "--attach", "--interactive", identifier),

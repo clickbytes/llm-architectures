@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -64,6 +65,20 @@ def finish(agent):
                                        cacheCreationInputTokens=written)})
 
 
+def remember(home):
+    """Leave a session file like that of Codex, with one usage record per request."""
+    folder = Path(home) / "sessions"
+    folder.mkdir()
+    lines = [dict(type="session_meta", payload=dict(id="synthetic"))]
+    for number, (uncached, read, written, output) in enumerate(REQUESTS):
+        lines.append(dict(type="token_usage_record", payload=dict(thread_id="synthetic", response_id=f"response_{number}", usage=dict(
+            input_tokens=uncached + read + written, cached_input_tokens=read, cache_write_input_tokens=written,
+            output_tokens=output, reasoning_output_tokens=0))))
+        if number == 0:
+            lines.append(dict(type="event_msg", payload=dict(type="item_completed", item=dict(type="FileChange"))))
+    (folder / "rollout-synthetic.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+
+
 def apply(patch, workspace):
     """Write whole files, or replace text that occurs exactly once."""
     for name, change in patch.items():
@@ -121,6 +136,8 @@ def main(argv=None, workspace=None):
          "unsealable": lambda: (workspace / "link").symlink_to("/etc/passwd"),
          "blocked": lambda: None}[args.mode]()
         tool(args.agent, 1 if args.mode == "blocked" else 0, args.mode)
+    if args.agent == "codex" and os.environ.get("CODEX_HOME"):
+        remember(os.environ["CODEX_HOME"])
     finish(args.agent)
     return 0
 
