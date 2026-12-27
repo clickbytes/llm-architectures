@@ -349,7 +349,7 @@ def steps():
     look("after more reservations")
 
     done = "Stated operation. Cancellation and dispatch return 204."
-    again = "tasks.md states no status here. baseline.py asserts 409 for a completed reservation."
+    again = "tasks.md states 409 for an already completed reservation."
 
     def complete(name, label, action, body=None, expect=204, why=done, **options):
         add(f"{action}: {name}", "POST", f"/reservations/{{{label}}}/{action}", body, expect, why, **options)
@@ -369,18 +369,21 @@ def steps():
     complete("null body", "nested", "dispatch", b"null", (204, 400), ignored)
     reserve("for a text body", good, 201, created, label="text", books=("A12", 1))
     outside("cancel: text body", "POST", "/reservations/{text}/cancel", b"x", media, headers={"Content-Type": "text/plain"})
-    absent = "Stated operation, unknown id. tasks.md states no status, so only equality is checked."
+    absent = "tasks.md states 404 for an unknown reservation."
+    vague = "Unknown id and an unexpected body, ignored or malformed. tasks.md admits 404 and 400."
     odd = "Stated operation, value that is no issued id. Malformed or unknown, so 400 and 404 are admitted."
     for action in ("cancel", "dispatch"):
         for ident in ("999999", str(2**31), str(2**63 - 1)):
-            add(f"{action}: id {ident}", "POST", f"/reservations/{ident}/{action}", {}, (), absent)
-        add(f"{action}: unknown id, malformed body", "POST", f"/reservations/999999/{action}", b"{", (), absent)
+            add(f"{action}: id {ident}", "POST", f"/reservations/{ident}/{action}", {}, 404, absent)
+        add(f"{action}: unknown id, malformed body", "POST", f"/reservations/999999/{action}", b"{", (404, 400), vague)
         for ident in ("0", "-1", str(2**63), str(-2**63 - 1), "abc", "1.5", "1e0", "0x1", "null", "%20", "%D9%A3"):
             add(f"{action}: id {ident}", "POST", f"/reservations/{ident}/{action}", {}, (400, 404), odd)
         for prefix in ("0", "%20", "+", "%2B"):
             outside(f"{action}: id prefixed with {prefix}", "POST", f"/reservations/{prefix}{{first}}/{action}", {},
                     "Alternative spellings of an issued id are not described.")
     look("after rejected completions")
+    reserve("A12 quantity 60", {"sku": "A12", "quantity": 60}, 201, created, label="bulk", books=("A12", 60))
+    complete("A12 quantity 60", "bulk", "cancel")
 
     reserve("all of B34", {"sku": "B34", "quantity": 2}, 201, created, label="all", books=("B34", 2))
     reserve("B34 exhausted", {"sku": "B34", "quantity": 1}, 409, short)

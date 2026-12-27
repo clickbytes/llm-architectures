@@ -131,6 +131,8 @@ class Fake(equivalence.Service):
             return 400, None
         if type(sku) is not str or not sku.strip() or type(quantity) is not int or not 0 < quantity < 2**31:
             return 400, None
+        if self.fault == "cap" and quantity > 50:
+            return 400, None
         if self.fault == "race":
             available = self.stock.get(sku)
             time.sleep(.002)
@@ -154,7 +156,7 @@ class Fake(equivalence.Service):
     def complete(self, ident, action):
         with self.lock if self.fault != "double" else nullcontext():
             if ident not in self.reservations:
-                return 404, None
+                return (410 if self.fault == "gone" else 404), None
             sku, quantity, active = self.reservations[ident]
             if not active:
                 return 409, None
@@ -190,7 +192,7 @@ class DifferentialTests(unittest.TestCase):
     def setUpClass(cls):
         faults = {"clean": None, "PascalCase": "PascalCase", "renamed": "renamed", "string": "string",
                   "status": "status", "race": "race", "double": "double", "amnesia": "amnesia", "rollback": "rollback",
-                  "header": "header", "route": "route"}
+                  "header": "header", "route": "route", "gone": "gone", "cap": "cap"}
         with ThreadPoolExecutor() as pool:
             runs = {name: pool.submit(equivalence.examine, fake(fault), LIGHT) for name, fault in faults.items()}
             runs["offset"] = pool.submit(equivalence.examine, fake(first=1000), LIGHT)
@@ -237,6 +239,13 @@ class DifferentialTests(unittest.TestCase):
         self.assertEqual(found["reserve: B34 quantity 3"]["fields"], ["status"])
         self.assertEqual(self.deviating(report)["reserve: B34 quantity 3"], "status 422, stated 409")
 
+    def test_defect_shared_by_every_design_is_a_deviation(self):
+        for fault, step in (("gone", "cancel: id 999999"), ("cap", "reserve: A12 quantity 60")):
+            with self.subTest(fault=fault):
+                report = equivalence.compare({name: self.runs[fault] for name in ("left", "right")})
+                self.assertFalse(report["equivalent"])
+                self.assertIn(step, {item["step"] for item in report["deviations"] if item["scope"] == CONTRACT})
+
     def test_oversell_and_lost_updates_are_detected_only_in_parallel(self):
         report, found = self.compared("clean", "race")
         steps = set(self.deviating(report))
@@ -247,7 +256,7 @@ class DifferentialTests(unittest.TestCase):
     def test_two_winners_of_one_reservation_are_detected(self):
         report, found = self.compared("clean", "double")
         self.assertIn("parallel: contested completion", self.deviating(report))
-        self.assertEqual(found["parallel: contested completion"]["fields"], ["statuses"])
+        self.assertIn("statuses", found["parallel: contested completion"]["fields"])
 
     def test_state_lost_on_restart_and_kill_is_detected(self):
         report, found = self.compared("clean", "amnesia")
