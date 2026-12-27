@@ -113,7 +113,7 @@ The full formulation, with what is assumed and what would refute it, is in [`HYP
 
 ## What has been overturned
 
-Nothing has been refuted yet.
+- [D-0003](decisions/D-0003.md) · superseded by D-0004 · Measure the fixed session overhead before enlarging the services
 
 ## What stands
 

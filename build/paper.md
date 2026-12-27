@@ -20,7 +20,7 @@ How many tokens does an autonomous coding agent consume to deliver a correct fea
 | --- | --- | --- |
 | [D-0001](../decisions/D-0001.md) | The project is kept as a research compendium of records, with one validator and generated views | 2026-12-26 |
 | [D-0002](../decisions/D-0002.md) | Adopt paired architecture comparisons under a common time cap | 2026-12-26 |
-| [D-0003](../decisions/D-0003.md) | Measure the fixed session overhead before enlarging the services | 2026-12-27 |
+| [D-0004](../decisions/D-0004.md) | Take the overhead limit from the source sizes of the frozen services | 2026-12-27 |
 
 ## 2. Claims and their evidence
 

@@ -10,7 +10,7 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | --- | --- |
 | Claims | 1: 1 assumed |
 | Questions | 3 open or proposed, of 4 |
-| Decisions | 3 in force, 0 superseded |
+| Decisions | 3 in force, 1 superseded |
 | Iterations | 1: 1 running |
 | Sources | 9: 9 extract |
 | Open tasks | 3, of which 2 are blocked or need outside input |
@@ -18,7 +18,7 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 
 ## What has been overturned
 
-Nothing yet.
+- [D-0003](../decisions/D-0003.md) · superseded by D-0004 · Measure the fixed session overhead before enlarging the services
 
 ## What stands
 
