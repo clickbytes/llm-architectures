@@ -10,7 +10,7 @@ def made(effect, *, noise=0.0, seed=3, accepted=lambda *_: True, repetitions=10)
     """Sessions in which slices use `effect[size]` times the tokens of layers."""
     rng = random.Random(seed)
     out = io.StringIO()
-    names = [*pilot.COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "outside"]
+    names = [*pilot.COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "outside", "suspicious_tests"]
     writer = csv.DictWriter(out, names)
     writer.writeheader()
     for task in analysis.LOCAL:
@@ -21,7 +21,7 @@ def made(effect, *, noise=0.0, seed=3, accepted=lambda *_: True, repetitions=10)
                     tokens *= 2 ** rng.gauss(0, noise)
                     writer.writerow(dict.fromkeys(names, 1) | dict(
                         run="x", task=task, repetition=repetition, size=size, design=design, input_tokens=round(tokens) - 1000,
-                        output_tokens=1000, context_first=8000, context_at_edit=11000, outside=0,
+                        output_tokens=1000, context_first=8000, context_at_edit=11000, outside=0, source_sha256=size + design,
                         accepted=accepted(task, repetition, size, design)))
     out.seek(0)
     return out
@@ -35,6 +35,23 @@ class AnalysisTests(unittest.TestCase):
         self.assertAlmostEqual(found["main"]["change_points"][0], .18, 3)
         self.assertEqual(found["verdict"], "supports a growing advantage")
         self.assertEqual([a["sizes"] for a in found["area"][:2]], [["small", "area"], ["area", "large"]])
+
+    def test_a_small_certain_change_gets_both_statements(self):
+        found = analysis.report(analysis.load(made(dict(small=1, large=.96))), draws=200)
+        self.assertEqual(found["verdict"], "supports a growing advantage but speaks against an advantage that matters")
+
+    def test_t_interval(self):
+        for freedom, value in ((6, 2.4469), (10, 2.2281), (38, 2.0244), (120, 1.9799)):
+            self.assertAlmostEqual(analysis.quantile(freedom), value, 2)
+        middle, low, high = analysis.by_t(dict(L1=[1, 2, 3], L2=[2, 3, 4]))
+        self.assertAlmostEqual(middle, 2.5)
+        self.assertAlmostEqual(high - middle, analysis.quantile(4) * (1 / 6) ** .5)
+        self.assertIsNone(analysis.by_t(dict(L1=[1], L2=[1, 2])))
+
+    def test_two_versions_of_the_code_are_refused(self):
+        text = made(dict(small=1, large=1)).getvalue().replace("smalllayered", "other", 1).splitlines()
+        with self.assertRaisesRegex(ValueError, "more than one version"):
+            analysis.load(text)
 
     def test_no_effect_with_little_noise_speaks_against(self):
         found = analysis.report(analysis.load(made(dict(small=1, large=1), noise=.1)), draws=1000)
@@ -60,7 +77,7 @@ class AnalysisTests(unittest.TestCase):
 
     def test_a_session_that_left_its_folder_blocks_the_analysis(self):
         text = made(dict(small=1, large=1)).getvalue().splitlines()
-        text[1] = text[1][:-1] + "1"
+        text[1] = text[1][:-3] + "1,0"
         with self.assertRaisesRegex(ValueError, "outside"):
             analysis.load(text)
 

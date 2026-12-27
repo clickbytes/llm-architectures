@@ -17,6 +17,7 @@ import os
 import random
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -33,11 +34,11 @@ SIZES = ("small", "large", "area")  # "area" is the large service without the ot
 TASKS = ("L1", "L2")
 OTHERS = ("K1", "K2", "S1", "S2")
 MODEL, EFFORT = "claude-sonnet-5-6", "medium"
-SECONDS, DOLLARS, TOTAL_DOLLARS = 1200, 3.0, 50.0
+SECONDS, DOLLARS, TOTAL_DOLLARS = 1800, 3.0, 50.0
 INPUT = usage.CLAUDE_INPUT
 
 
-def plan(seed, local=10, area=6, others=3):
+def plan(seed, local=20, area=6, others=3):
     """Blocks of one task and repetition in random order, the local tasks first, each with its cells in random order.
 
     The first repetitions of a local task also hold the two cells of size "area".
@@ -68,7 +69,7 @@ def sources(design, size, commit):
     if size == "small":
         return tooling.committed(commit, design)
     from benchmark import growth
-    return growth.generate(design, 1 if size == "area" else None)
+    return growth.generate(design, 0 if size == "area" else None)  # 0 areas besides inventory
 
 
 def pins():
@@ -98,7 +99,9 @@ def environment(root, folder):
     scratch.mkdir(exist_ok=True)
     return kept | pins() | dict(PATH=str(root / "bin") + os.pathsep + os.environ["PATH"], TEMP=str(scratch), TMP=str(scratch),
                                 STOCKROOM_WORKSPACE=str(folder / "workspace"), STOCKROOM_FEED=str(root / "feed"),
-                                DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1", PYTHONDONTWRITEBYTECODE="1")
+                                DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1", PYTHONDONTWRITEBYTECODE="1",
+                                # A check of a large service can pass the client's usual two minutes.
+                                BASH_DEFAULT_TIMEOUT_MS="600000", BASH_MAX_TIMEOUT_MS="600000")
 
 
 def arguments():
@@ -193,14 +196,27 @@ def calls(events):
     return list(found.values())
 
 
+# Routes such as "/history" also start with a slash, so only drives and usual system folders count.
+ELSEWHERE = re.compile(r"(?:^|[\s\"'=(])(?:/(?:[A-Za-z]|etc|tmp|usr|home|mnt|proc|dev|var|bin|opt|root)(?![\w-])|/(?=\s|$)|[A-Za-z]:[\\/]|~(?=[/\s]|$))"
+                       r"|(?:^|[\s\"'=(/])\.\.(?=[/\s\"';&|)]|$)")
+
+
+def suspicious_tests(workspace):
+    """Lines of submitted tests that name a place elsewhere on the host. Tests run with the rights of this user."""
+    pattern = re.compile(r"[\"'][A-Za-z]:[\\/]|[\"']/[a-z]/|\.\.[\\/]|LLM-FRIENDLY|expanduser|Path\.home|USERPROFILE")
+    return [f"{path.name}: {line.strip()[:160]}" for path in sorted((workspace / "tests").rglob("*.py"))
+            for line in path.read_text(encoding="utf-8", errors="replace").splitlines() if pattern.search(line)]
+
+
 def outside(call):
-    """Whether a successful call named a place outside the workspace. Shell commands are judged by any absolute path."""
+    """Whether a successful call named a place outside the workspace. Any absolute path or .. in a shell command counts."""
     if not call["worked"]:
         return False
     given = call["input"]
     if call["tool"] == "Bash":
         command = given.get("command", "")
-        return bool(re.search(r"(?:^|[\s\"'=(])(?:/[a-z]/|[A-Za-z]:[\\/]|~|\.\./)", command)) or "$HOME" in command
+        command = re.sub(r"/workspace(?=[/\s\"';&|)]|$)", ".", command).replace("/dev/null", "")
+        return bool(ELSEWHERE.search(command)) or "$HOME" in command
     place = given.get("file_path") or given.get("path") or given.get("notebook_path") or ""
     if re.match(r"[A-Za-z]:|[\\/]{2}|~", place):
         return True  # Paths below the workspace were rewritten before.
@@ -222,14 +238,19 @@ def contexts(events):
 def measure(folder, files):
     """Everything the event stream tells about one session."""
     raw = usage.parse((folder / "events.jsonl").read_text(encoding="utf-8"), cut=True)
-    events = [local(event, folder / "workspace") for event in raw]
+    # Progress notes of a slow command name their parent call. They carry no usage.
+    events = [local(event, folder / "workspace") for event in raw if event["type"] != "tool_progress"]
     row = {}
     try:
         row.update(usage.normalize("claude-code", events), complete=True)
     except ValueError as error:
         final = next((e for e in reversed(events) if e["type"] == "result"), None)
         row.update(complete=False, why=str(error))
-        if final and final.get("usage"):
+        if not final:  # A stopped session has no bill, only what its finished requests announced.
+            row.update({name: n for name, n in usage.announced_claude_requests(events)[0].items() if name in COLUMNS},
+                       lower_bound=True)
+            row["output_tokens"] = 0
+        elif final.get("usage"):
             used = final["usage"]
             row.update(input_tokens=sum(used[n] for n in INPUT), cached_input_tokens=used[INPUT[1]],
                        cache_write_input_tokens=used[INPUT[2]], output_tokens=used["output_tokens"])
@@ -256,6 +277,7 @@ def measure(folder, files):
     row["service_seen_before_edit"] = seen["service_seen_before_edit"]
     row["doubts"] = seen["doubts"]
     row["outside"] = [c["input"] for c in made if outside(c)]
+    row["suspicious_tests"] = suspicious_tests(folder / "workspace")
     row["refused"] = sum(c["worked"] is False for c in made)
     row["shell"] = [dict(c, command=c["command"][:200]) for c in usage.commands("claude-code", events)]
     return row
@@ -278,20 +300,32 @@ def changed(files, workspace):
 def publish(workspace, out, root):
     done = subprocess.run(["dotnet", "publish", str(workspace / "Stockroom.csproj"), "-c", "Release", "-m:4", "-nr:false",
                            "--artifacts-path", str(out / "artifacts"), "-o", str(out / "app"), "-p:NuGetAudit=false",
-                           "-p:UseSharedCompilation=false", f"-p:RestoreSources={root / 'feed'}"],
+                           "-p:UseSharedCompilation=false", "-p:RunAnalyzers=false", f"-p:RestoreSources={root / 'feed'}"],
                           capture_output=True, text=True, encoding="utf-8", errors="replace",
                           env=environment(root, out.parent))
     (out / "publish.log").write_text(done.stdout + done.stderr, encoding="utf-8")
     return done.returncode == 0
 
 
-PORTS = iter(range(5700, 9000, 10))
+PORTS = iter(range(20000, 32000, 5))
 LOCK = threading.Lock()
 
 
-def judge(module, words, out, name):
+def free_port():
+    """The next port that opens. Windows keeps whole ranges for itself."""
     with LOCK:
-        port = next(PORTS)
+        for port in PORTS:
+            try:
+                with socket.socket() as trial:
+                    trial.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    raise RuntimeError("no free port left")
+
+
+def judge(module, words, out, name):
+    port = free_port()
     done = subprocess.run([sys.executable, "-B", "-m", module, *words, "--port", str(port), "--app", str(out / "app/Stockroom.dll")],
                           cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     (out / name).write_text(done.stdout + done.stderr, encoding="utf-8")
@@ -307,8 +341,10 @@ def grade(folder, task, root):
     shutil.copytree(folder / "workspace", clean, ignore=shutil.ignore_patterns("bin", "obj", "tests", "__pycache__"))
     result = dict(built=publish(clean, out, root))
     if result["built"]:
-        result["acceptance"] = [judge("benchmark.private.acceptance", [task], out, f"acceptance-{n}.log") for n in (1, 2)]
-        result["regression"] = [judge("benchmark.baseline", [], out, f"regression-{n}.log") for n in (1, 2)]
+        with ThreadPoolExecutor(2) as pool:
+            jobs = {kind: [pool.submit(judge, *words, out, f"{kind}-{n}.log") for n in (1, 2)] for kind, words in (
+                ("acceptance", ("benchmark.private.acceptance", [task])), ("regression", ("benchmark.baseline", [])))}
+        result.update({kind: [job.result() for job in found] for kind, found in jobs.items()})
     result["accepted"] = bool(result["built"] and all(result["acceptance"]) and all(result["regression"]))
     shutil.rmtree(out / "artifacts", ignore_errors=True)
     shutil.rmtree(out / "app", ignore_errors=True)
@@ -341,22 +377,25 @@ def brief(row):
     return (f"{row['run']} {row['task']} r{row['repetition']} {row['design']:14} {row['size']:5} "
             f"accepted={row['accepted']} tokens={(row.get('input_tokens') or 0) + (row.get('output_tokens') or 0)} "
             f"requests={row['requests']} before_edit={row['requests_before_edit']} usd={row['dollars'] or 0:.3f} "
-            f"s={row['seconds']} outside={len(row['outside'])} doubts={len(row['doubts'])} stopped={row['stopped']}")
+            f"s={row['seconds']} complete={row['complete']} outside={len(row['outside'])} tests?={len(row['suspicious_tests'])} "
+            f"doubts={len(row['doubts'])} stopped={row['stopped']}")
 
 
 COLUMNS = """run task repetition design size began seconds exit stopped complete accepted built input_tokens cached_input_tokens
 cache_write_input_tokens output_tokens requests requests_before_edit context_first context_at_edit context_last
-searches_before_edit characters_before_edit service_seen_before_edit refused dollars model client""".split()
+searches_before_edit characters_before_edit service_seen_before_edit refused lower_bound source_sha256 dollars model client""".split()
 
 
 def table(rows, out):
     writer = csv.writer(out, lineterminator="\n")
-    writer.writerow([*COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "outside"])
+    writer.writerow([*COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "outside",
+                     "suspicious_tests"])
     for row in sorted(rows, key=lambda r: (r["task"], r["repetition"], r["size"], r["design"])):
         code = {name: marks for name, marks in row["changed"].items() if name.endswith(".cs")}
         writer.writerow([row.get(name) for name in COLUMNS] + [
             len(row["files_opened_before_edit"]), len(code), sum(m[0] for m in code.values()), sum(m[1] for m in code.values()),
-            sum("stockroom-test" in c["command"] for c in row["shell"]), len(row["outside"])])
+            sum("stockroom-test" in c["command"] for c in row["shell"]), len(row["outside"]),
+            len(row["suspicious_tests"])])
 
 
 def main():
@@ -366,7 +405,7 @@ def main():
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--seed", type=int)
     parser.add_argument("--commit", default="HEAD", help="commit that supplies the small services")
-    parser.add_argument("--jobs", type=int, default=3)
+    parser.add_argument("--jobs", type=int, default=5)
     parser.add_argument("--only", nargs="+", help="run only these sizes or designs")
     args = parser.parse_args()
     root = args.root.resolve()

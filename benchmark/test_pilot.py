@@ -1,4 +1,7 @@
 import io
+import json
+import re
+import socket
 import tempfile
 import unittest
 from pathlib import Path, PureWindowsPath
@@ -27,7 +30,7 @@ class PlanTests(unittest.TestCase):
         rows = list(pilot.plan(7))
         self.assertEqual(rows, list(pilot.plan(7)))
         self.assertEqual(len({r["run"] for r in rows}), len(rows))
-        self.assertEqual(len(rows), 2 * 10 * 4 + 2 * 6 * 2 + 4 * 3 * 4)
+        self.assertEqual(len(rows), 2 * 20 * 4 + 2 * 6 * 2 + 4 * 3 * 4)
         blocks = {}
         for row in rows:
             blocks.setdefault((row["task"], row["repetition"]), []).append(row)
@@ -74,6 +77,9 @@ class EventTests(unittest.TestCase):
                 self.assertEqual(pilot.outside(call), expected, path)
                 self.assertFalse(pilot.outside(call | dict(worked=False)))
         for command, expected in {"cat /e/Git/x": True, "ls ../": True, "cat 'C:/x'": True, "echo $HOME": True, "ls ~": True, "cd /workspace; ls": False,
+                                  "ls ..": True, "cd .. && ls": True, "find / -name x": True, "cat /tmp/x": True, "cat /etc/hosts": True,
+                                  "cd \"/workspace\" && ls -laR . | head 2>/dev/null": False, "cat /workspace/A.cs": False,
+                                  "cd /workspace/../x": True, "find . -path './Data/*' | head": False, "grep -rn '\"/history' .": False,
                                   "ls": False, "cat Data/X.cs | head -3": False, "stockroom-test": False}.items():
             self.assertEqual(pilot.outside(dict(tool="Bash", input=dict(command=command), worked=True)), expected, command)
 
@@ -99,13 +105,54 @@ class RecordTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "budget"):
                 pilot.one(Path(scratch), dict(run="x"), {}, "")
 
+    def test_a_port_in_use_is_passed_over(self):
+        first = pilot.free_port()
+        with socket.socket() as taken:
+            taken.bind(("127.0.0.1", first + 5))
+            self.assertNotIn(pilot.free_port(), (first, first + 5))
+
+    def test_two_verdicts_that_differ_do_not_accept(self):
+        for wrong in ("acceptance-2.log", "regression-1.log", None):
+            with tempfile.TemporaryDirectory() as scratch, mock.patch.object(pilot, "publish", return_value=True), \
+                    mock.patch.object(pilot, "judge", side_effect=lambda module, words, out, name: name != wrong):
+                Path(scratch, "workspace").mkdir()
+                self.assertEqual(pilot.grade(Path(scratch), "L1", None)["accepted"], wrong is None)
+
     def test_table_has_one_line_per_session(self):
         row = dict.fromkeys(pilot.COLUMNS, 1) | dict(task="L1", size="small", design="layered", outside=[], files_opened_before_edit=[],
-                                                     changed={"A.cs": [3, 1], "tests/test_a.py": [9, 0]},
+                                                     suspicious_tests=[], changed={"A.cs": [3, 1], "tests/test_a.py": [9, 0]},
                                                      shell=[dict(command="stockroom-test"), dict(command="ls")])
         out = io.StringIO()
         pilot.table([row], out)
-        self.assertTrue(out.getvalue().splitlines()[1].endswith("0,1,3,1,1,0"))
+        self.assertTrue(out.getvalue().splitlines()[1].endswith("0,1,3,1,1,0,0"))
+
+    def test_an_area_service_holds_the_inventory_only(self):
+        for design in pilot.DESIGNS:
+            mapped = re.findall(r"^(\w+)\.Map\(app\);", pilot.sources(design, "area", None)["Program.cs"], re.M)
+            self.assertEqual(mapped, ["Inventory"])
+
+    def test_a_stopped_session_counts_with_what_it_announced(self):
+        events = [said(1, use("a", "Read", file_path="A.cs")), got("a", "x"), dict(type="tool_progress", parent_tool_use_id="a"),
+                  said(2, use("b", "Read", file_path="B.cs"))]
+        with tempfile.TemporaryDirectory() as scratch:
+            home = Path(scratch)
+            pilot.write(home, {"workspace/A.cs": "x\n", "events.jsonl": "".join(json.dumps(e) + "\n" for e in events),
+                               "workspace/tests/test_a.py": "open('C:/Users/x')\nimport os\n"})
+            row = pilot.measure(home, {"A.cs": "x\n"})
+        self.assertEqual((row["input_tokens"], row["output_tokens"], row["complete"], row["lower_bound"]), (3200, 0, False, True))
+        self.assertEqual(len(row["suspicious_tests"]), 1)
+
+    def test_progress_notes_do_not_spoil_a_finished_session(self):
+        bill = dict(input_tokens=100, cache_read_input_tokens=1000, cache_creation_input_tokens=0, output_tokens=7)
+        events = [said(1, use("a", "Bash", command="stockroom-test")), dict(type="tool_progress", parent_tool_use_id="a"), got("a", "x"),
+                  dict(type="result", subtype="success", is_error=False, usage=bill, total_cost_usd=.1)]
+        for event in events:
+            event["timestamp"] = "2026-12-27T20:00:00Z"
+        with tempfile.TemporaryDirectory() as scratch:
+            home = Path(scratch)
+            pilot.write(home, {"workspace/A.cs": "x\n", "events.jsonl": "".join(json.dumps(e) + "\n" for e in events)})
+            row = pilot.measure(home, {"A.cs": "x\n"})
+        self.assertEqual((row["complete"], row["model_requests"], row["input_tokens"]), (True, 1, 1100))
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ import csv
 import json
 import math
 import random
+import statistics
 import sys
 from collections import defaultdict
 
@@ -25,8 +26,11 @@ def number(text):
 
 def load(lines):
     """One dictionary per session, keyed by task, repetition, size and design. A session that left its folder is refused."""
-    found = {}
+    found, codes = {}, defaultdict(set)
     for row in csv.DictReader(lines):
+        codes[row["size"], row["design"]].add(row["source_sha256"])
+        if len(codes[row["size"], row["design"]]) > 1:
+            raise ValueError(f"{row['size']} {row['design']} ran on more than one version of the code")
         if int(row["outside"]):
             raise ValueError(f"{row['run']} reached outside its workspace: replace it before the analysis")
         made = {name: number(row[name]) for name in ("input_tokens", "output_tokens", "requests", "requests_before_edit",
@@ -71,6 +75,24 @@ def interval(values):
     return ordered[int(.025 * len(ordered))], ordered[min(len(ordered) - 1, int(.975 * len(ordered)))]
 
 
+def quantile(freedom, share=.975):
+    """Student's t from the normal quantile, by the usual expansion. Off by less than 0.01 from 6 degrees on."""
+    z = statistics.NormalDist().inv_cdf(share)
+    return (z + (z ** 3 + z) / (4 * freedom) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * freedom ** 2)
+            + (3 * z ** 7 + 19 * z ** 5 + 17 * z ** 3 - 15 * z) / (384 * freedom ** 3))
+
+
+def by_t(changes):
+    """A check of the bootstrap: mean of the task means with a t interval from the spread within tasks."""
+    freedom = sum(len(found) - 1 for found in changes.values())
+    if min(map(len, changes.values())) < 2:
+        return None
+    middle = mean([mean(found) for found in changes.values()])
+    error = math.sqrt(sum(statistics.variance(found) / len(found) for found in changes.values())) / len(changes)
+    reach = quantile(freedom) * error
+    return middle, middle - reach, middle + reach
+
+
 def saving(log):
     return 1 - math.exp(log)
 
@@ -94,20 +116,23 @@ def compare(sessions, measure, tasks, first="small", second="large", draws=10000
         spread["logs"].append(x - y)
         spread["points"].append(saving(y) - saving(x))
     x, y = level(a), level(b)
-    return dict(measure=measure, pairs=sum(map(len, shared.values())), sizes=[first, second],
+    changes = {task: [a[task][r] - b[task][r] for r in found] for task, found in shared.items()}
+    planned = {(t, r) for t, r, s, _ in sessions if s == second and t in tasks}
+    return dict(measure=measure, pairs=sum(map(len, shared.values())), planned=len(planned), sizes=[first, second],
                 saving={first: (saving(x), *interval(spread["first"])), second: (saving(y), *interval(spread["second"]))},
                 # Positive: slices save more at the second size.
-                change_log=(x - y, *interval(spread["logs"])), change_points=(saving(y) - saving(x), *interval(spread["points"])))
+                change_log=(x - y, *interval(spread["logs"])), change_log_t=by_t(changes),
+                change_points=(saving(y) - saving(x), *interval(spread["points"])))
 
 
 def verdict(found):
     """The rule of I-0002, fixed before the sessions."""
-    low, high = found["change_log"][1:]
-    if low > 0:
-        return "supports a growing advantage"
+    said = []
+    if found["change_log"][1] > 0:
+        said.append("supports a growing advantage")
     if found["change_points"][2] < .10:
-        return "speaks against an advantage that matters"
-    return "inconclusive"
+        said.append("speaks against an advantage that matters")
+    return " but ".join(said) or "inconclusive"
 
 
 def cells(sessions):
