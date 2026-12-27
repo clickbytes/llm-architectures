@@ -9,11 +9,11 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | | |
 | --- | --- |
 | Claims | 1: 1 assumed |
-| Questions | 2 open or proposed, of 3 |
-| Decisions | 2 in force, 0 superseded |
+| Questions | 3 open or proposed, of 4 |
+| Decisions | 3 in force, 0 superseded |
 | Iterations | 1: 1 running |
 | Sources | 9: 9 extract |
-| Open tasks | 4, of which 3 are blocked or need outside input |
+| Open tasks | 3, of which 2 are blocked or need outside input |
 | Changes, by the way each cut | 0 against, 0 for, 0 neutral |
 
 ## What has been overturned
@@ -30,6 +30,7 @@ Nothing yet.
 | --- | --- | --- | --- | --- |
 | [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
 | [Q-0003](../questions/Q-0003.md) | Can services of this size reveal a 20% token saving? | proposed | blocked · author | Measure the fixed overhead per request and the number of requests per session in E000. Compare them with the limits in the scale model. An overhead above 4.7k tokens per request rules out a 20% saving through one readin… |
+| [Q-0004](../questions/Q-0004.md) | Can project tooling that describes and scaffolds features cut the tokens per feature? | proposed | actionable · data | First an offline comparison without a model: tokens each tool prints for a card against tokens of the files it could replace, on the current services and on synthetically enlarged ones. Then a tool series on identical c… |
 
 ## Iterations under way
 
@@ -39,7 +40,6 @@ Nothing yet.
 
 - [T-0002](../tasks/T-0002.md) · decide · needs author · Calibrate trial limits and freeze the comparison before paid runs
 - [T-0003](../tasks/T-0003.md) · decide · needs author · Choose how to keep the four baselines fair before freezing them
-- [T-0004](../tasks/T-0004.md) · decide · needs author · Choose the scale and primary metric of the pilot
 
 ## Latest released changes
 

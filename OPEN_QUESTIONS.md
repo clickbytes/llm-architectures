@@ -18,6 +18,12 @@ Generated from the question records in `questions/`: where the thinking forks, w
 
 **What would close it.** Measure the fixed overhead per request and the number of requests per session in E000. Compare them with the limits in the scale model. An overhead above 4.7k tokens per request rules out a 20% saving through one reading of the source on L1 and L2 together. A saving through fewer requests stays possible and needs its own observation.
 
+## Q-0004 · Can project tooling that describes and scaffolds features cut the tokens per feature?
+
+**Status:** proposed · **Needs:** data · [record](questions/Q-0004.md)
+
+**What would close it.** First an offline comparison without a model: tokens each tool prints for a card against tokens of the files it could replace, on the current services and on synthetically enlarged ones. Then a tool series on identical code with the same tasks, as planned for E006 in STUDY.md. Only the second can show a saving.
+
 ## Settled
 
 - [Q-0001](questions/Q-0001.md) · What is the hypothesis, stated so that an observation could refute it? · answered by D-0002

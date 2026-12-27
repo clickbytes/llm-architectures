@@ -20,6 +20,7 @@ How many tokens does an autonomous coding agent consume to deliver a correct fea
 | --- | --- | --- |
 | [D-0001](../decisions/D-0001.md) | The project is kept as a research compendium of records, with one validator and generated views | 2026-12-26 |
 | [D-0002](../decisions/D-0002.md) | Adopt paired architecture comparisons under a common time cap | 2026-12-26 |
+| [D-0003](../decisions/D-0003.md) | Measure the fixed session overhead before enlarging the services | 2026-12-27 |
 
 ## 2. Claims and their evidence
 
@@ -37,3 +38,4 @@ The questions this work has not settled, each with what would close it and what 
 | --- | --- | --- | --- | --- |
 | [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
 | [Q-0003](../questions/Q-0003.md) | Can services of this size reveal a 20% token saving? | proposed | blocked · author | Measure the fixed overhead per request and the number of requests per session in E000. Compare them with the limits in the scale model. An overhead above 4.7k tokens per request rules out a 20% saving through one readin… |
+| [Q-0004](../questions/Q-0004.md) | Can project tooling that describes and scaffolds features cut the tokens per feature? | proposed | actionable · data | First an offline comparison without a model: tokens each tool prints for a card against tokens of the files it could replace, on the current services and on synthetically enlarged ones. Then a tool series on identical c… |
