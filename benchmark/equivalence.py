@@ -36,7 +36,7 @@ from functools import partial
 from http.client import HTTPConnection, HTTPException
 from itertools import count
 from pathlib import Path
-from threading import Barrier, Event
+from threading import Barrier, BrokenBarrierError, Event
 from typing import NamedTuple
 from urllib.parse import quote, unquote
 
@@ -595,7 +595,10 @@ def volley(pool, calls):
         ready.wait()
         return call()
 
-    return list(pool.map(fire, calls))
+    try:
+        return list(pool.map(fire, calls))
+    except BrokenBarrierError as error:
+        raise Infrastructure("the host was too slow to start parallel requests together") from error
 
 
 def shapes(replies):

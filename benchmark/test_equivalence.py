@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager, nullcontext, redirect_stderr, redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Lock, Thread
+from threading import Barrier, Lock, Thread
 from unittest.mock import Mock, patch
 from urllib.parse import unquote, urlsplit
 
@@ -193,7 +193,7 @@ class DifferentialTests(unittest.TestCase):
         faults = {"clean": None, "PascalCase": "PascalCase", "renamed": "renamed", "string": "string",
                   "status": "status", "race": "race", "double": "double", "amnesia": "amnesia", "rollback": "rollback",
                   "header": "header", "route": "route", "gone": "gone", "cap": "cap"}
-        with ThreadPoolExecutor() as pool:
+        with ThreadPoolExecutor(4) as pool:
             runs = {name: pool.submit(equivalence.examine, fake(fault), LIGHT) for name, fault in faults.items()}
             runs["offset"] = pool.submit(equivalence.examine, fake(first=1000), LIGHT)
             cls.runs = {name: run.result() for name, run in runs.items()}
@@ -245,6 +245,11 @@ class DifferentialTests(unittest.TestCase):
                 report = equivalence.compare({name: self.runs[fault] for name in ("left", "right")})
                 self.assertFalse(report["equivalent"])
                 self.assertIn(step, {item["step"] for item in report["deviations"] if item["scope"] == CONTRACT})
+
+    def test_stalled_parallel_start_gives_no_verdict(self):
+        with ThreadPoolExecutor(1) as pool, patch.object(equivalence, "Barrier", lambda size, timeout: Barrier(size, timeout=.05)):
+            with self.assertRaises(equivalence.Infrastructure):
+                equivalence.volley(pool, [lambda: None] * 2)
 
     def test_oversell_and_lost_updates_are_detected_only_in_parallel(self):
         report, found = self.compared("clean", "race")
