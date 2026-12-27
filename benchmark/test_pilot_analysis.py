@@ -54,6 +54,24 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual([row["pairs"] for row in found["gains"][:3]], [40, 20, 20])
         self.assertAlmostEqual(found["designs"][0]["change_points"][0], 0, 3)
 
+    def test_short_paths_against_long_ones_and_layers(self):
+        sessions = analysis.load(made(dict(large=.9)))
+        for (task, repetition, size, design), row in list(sessions.items()):
+            if design == analysis.SLICES:
+                sessions[task, repetition, size, analysis.SHORT] = dict(row, tokens=row["tokens"] * .8)
+        found = analysis.path_report(sessions, draws=200)
+        over = {(row["ours"], row["theirs"], *row["tasks"]): row for row in found["main"]}
+        self.assertAlmostEqual(over[analysis.SHORT, analysis.SLICES, "L1", "L2"]["saving"][0], .2, 3)
+        self.assertEqual(over[analysis.SHORT, analysis.SLICES, "L2"]["pairs"], over[analysis.SHORT, analysis.SLICES, "L1", "L2"]["pairs"] / 2)
+        both, layers = over[analysis.SLICES, analysis.LAYERS, "L1", "L2"], over[analysis.SHORT, analysis.LAYERS, "L1", "L2"]
+        self.assertAlmostEqual(1 - layers["saving"][0], .8 * (1 - both["saving"][0]), 3)
+        self.assertEqual(found["verdicts"][0], "supports that it saves tokens")
+
+    def test_rule_of_the_path_series(self):
+        for low, high, said in ((.02, .2, "supports that it saves tokens"), (-.1, .05, "speaks against a saving that matters"),
+                                (.01, .05, "supports that it saves tokens but speaks against a saving that matters"), (-.1, .2, "inconclusive")):
+            self.assertEqual(analysis.path_verdict(dict(saving=(0, low, high))), said)
+
     def test_t_interval(self):
         for freedom, value in ((6, 2.4469), (10, 2.2281), (38, 2.0244), (120, 1.9799)):
             self.assertAlmostEqual(analysis.quantile(freedom), value, 2)

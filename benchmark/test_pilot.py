@@ -53,6 +53,24 @@ class PlanTests(unittest.TestCase):
         self.assertFalse({r["run"] for r in rows} & {r["run"] for r in pilot.plan(11)})
 
 
+    def test_path_series_pairs_three_layouts(self):
+        rows = list(pilot.paths(13))
+        self.assertEqual(len(rows), 2 * 16 * 3)
+        for start in range(0, len(rows), 3):
+            block = rows[start:start + 3]
+            self.assertEqual(len({(r["task"], r["repetition"]) for r in block}), 1)
+            self.assertEqual({r["design"] for r in block}, {*pilot.DESIGNS, pilot.SHORT})
+
+    def test_short_paths_change_names_only(self):
+        files = {"Stockroom.csproj": "p", "Features/Stock/Stock.cs": "s", "Features/Stock/Reserve/ReserveHandler.cs": "r",
+                 "Features/Stock/Reserve/Rules.cs": "q"}
+        made = pilot.short_paths(files)
+        self.assertEqual(list(made), ["Stockroom.csproj", "Features/Stock/Stock.cs", "Features/Stock/Reserve.cs", "Features/Stock/Reserve/Rules.cs"])
+        self.assertEqual(list(made.values()), list(files.values()))
+        with self.assertRaises(ValueError):
+            pilot.short_paths({"Features/A/A.cs": "", "Features/A/A/AHandler.cs": ""})
+
+
 class PresetTests(unittest.TestCase):
     def test_an_arm_adds_its_two_lines_and_one_command(self):
         plain, own = pilot.arguments(), pilot.arguments("stockroom")

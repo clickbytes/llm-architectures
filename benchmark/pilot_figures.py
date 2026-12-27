@@ -2,6 +2,7 @@
 
     python -B -m benchmark.pilot_figures sessions.csv analysis
     python -B -m benchmark.pilot_figures --tools tool-sessions.csv analysis
+    python -B -m benchmark.pilot_figures --paths path-sessions.csv analysis
     python -B -m benchmark.pilot_figures --reader analysis/results/size-reader.csv analysis
 """
 
@@ -17,6 +18,7 @@ MARKS = {analysis.LAYERS: "o", analysis.SLICES: "D"}
 NAMES = {analysis.LAYERS: "Layers", analysis.SLICES: "Slices"}
 SIZES = {"small": "Small", "area": "Grown area", "large": "Large"}
 ARMS = {"plain": "No tool", "stockroom": "stockroom read", "codegraph": "CodeGraph"}
+LAYOUTS = {analysis.LAYERS: "Layers", analysis.SLICES: "Slices", analysis.SHORT: "Slices, short paths"}
 INK, QUIET, GRID = "#191919", "#666666", "#e4e4e4"
 
 
@@ -27,9 +29,15 @@ def frame(axes):
     axes.tick_params(colors=QUIET, length=0, labelsize=9)
 
 
+def by_layout(sessions):
+    """The path series with its three layouts in the place of sizes, colored by design."""
+    return {(task, repetition, design, analysis.LAYERS if design == analysis.LAYERS else analysis.SLICES): row
+            for (task, repetition, _, design), row in sessions.items()}
+
+
 def dots(sessions, axes, task, measure, scale, legend, places=SIZES):
     """Every session as one mark, the geometric mean as a line beside its value."""
-    top = 0
+    top, wide, named = 0, {key[2:] for key in sessions}, set()
     for place, size in enumerate(places):
         for shift, design in ((-.17, analysis.LAYERS), (.17, analysis.SLICES)):
             values = [row[measure] / scale for (t, _, s, d), row in sorted(sessions.items())
@@ -37,10 +45,12 @@ def dots(sessions, axes, task, measure, scale, legend, places=SIZES):
             if not values:
                 continue
             top = max(top, *values)
-            x = place + shift
+            alone = len({d for s, d in wide if s == size}) == 1
+            x = place if alone else place + shift
             spread = [x + .1 * ((i % 5) - 2) / 2.5 for i in range(len(values))]
             axes.scatter(spread, values, s=30, marker=MARKS[design], color=COLORS[design], alpha=.75, edgecolors="white",
-                         linewidths=.8, zorder=3, label=NAMES[design] if legend and not place else None)
+                         linewidths=.8, zorder=3, label=NAMES[design] if legend and design not in named else None)
+            named.add(design)
             middle = math.exp(sum(map(math.log, values)) / len(values))
             axes.plot([x - .14, x + .14], [middle] * 2, color=INK, linewidth=2, zorder=4)
             axes.annotate(f"{middle:.0f}", (x, max(values)), xytext=(0, 6), textcoords="offset points",
@@ -120,7 +130,8 @@ def received_figure(rows, key, places, target):
             row = next((r for r in rows if (r[key], r["design"]) == (name, design)), None)
             if not row:
                 continue
-            x, base = place + shift, 0
+            alone = sum(r[key] == name for r in rows) == 1
+            x, base = place if alone else place + shift, 0
             for kind in shown:
                 value = row["characters_" + kind] / 1000
                 axes.bar(x, value, bottom=base, width=.34, color=KINDS[kind][1], edgecolor="white", linewidth=1.5, zorder=2,
@@ -132,8 +143,9 @@ def received_figure(rows, key, places, target):
             axes.annotate(f"{base:.0f}", (x, base), xytext=(0, 4), textcoords="offset points", ha="center", fontsize=9.5, color=INK, fontweight="bold")
             ticks.append(x)
             labels.append(NAMES[design] + (f"\n{title}" if shift < 0 else "\n"))
-    axes.set_xticks(ticks, [label.split("\n")[0] for label in labels])
-    for place, title in enumerate(places.values()):
+    layouts = key == "layout"  # The names of the layouts say the design already.
+    axes.set_xticks(ticks, list(places.values()) if layouts else [label.split("\n")[0] for label in labels])
+    for place, title in enumerate(() if layouts else places.values()):
         axes.annotate(title, (place, 0), xycoords=("data", "axes fraction"), xytext=(0, -30), textcoords="offset points", ha="center", fontsize=10, color=INK)
     axes.set_ylabel("Thousand characters before the first edit", color=QUIET, fontsize=9)
     axes.grid(axis="y", color=GRID, linewidth=.8)
@@ -189,6 +201,7 @@ def main():
     parser.add_argument("sessions", type=Path)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--tools", action="store_true", help="the series with navigation tools")
+    parser.add_argument("--paths", action="store_true", help="the series with shorter paths")
     parser.add_argument("--reader", action="store_true", help="the mechanical reader, without sessions")
     args = parser.parse_args()
     if args.reader:
@@ -200,6 +213,12 @@ def main():
     if args.tools:
         sessions_figure(sessions, args.folder / "tool-tokens.png", places=ARMS)
         received_figure(received(args.sessions), "arm", ARMS, args.folder / "tool-received.png")
+        return
+    if args.paths:
+        sessions_figure(by_layout(sessions), args.folder / "path-tokens.png", places=LAYOUTS)
+        rows = [dict(row, layout=row["design"], design=analysis.LAYERS if row["design"] == analysis.LAYERS else analysis.SLICES)
+                for row in received(args.sessions)]
+        received_figure(rows, "layout", LAYOUTS, args.folder / "path-received.png")
         return
     sessions_figure(sessions, args.folder / "size-tokens.png")
     savings_figure(analysis.report(sessions), args.folder / "size-savings.png")

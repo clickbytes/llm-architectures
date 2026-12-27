@@ -1,8 +1,8 @@
-"""Write every table of the size and tool series from their session files.
+"""Write every table of the size, tool and path series from their session files.
 
     python -B -m benchmark.pilot_tables analysis/results > analysis/results/pilot.md
 
-The folder holds size-sessions.csv and size-steps.csv, and tool-sessions.csv and tool-steps.csv once that series has run.
+The folder holds size-sessions.csv and size-steps.csv, and the same files for "tool" and "path" once those series have run.
 """
 
 import argparse
@@ -15,6 +15,7 @@ from pathlib import Path
 from benchmark import pilot_analysis as analysis, pilot_steps
 
 DESIGN = {analysis.LAYERS: "layers", analysis.SLICES: "slices"}
+EVERY = DESIGN | {analysis.SHORT: "slices, short paths"}
 ARMS = {"plain": "no tool", "stockroom": "`stockroom read`", "codegraph": "`codegraph explore`"}
 MEASURE = dict(tokens="All tokens", requests="Requests", read_before_edit="Tokens added before the first edit",
                output_tokens="Output tokens", dollars="List price", seconds="Duration")
@@ -44,7 +45,7 @@ def changes(rows, first, second):
 def cells(rows, column, names):
     return table(["Task", column, "Design", "Accepted", "Tokens", "Requests", "before the first edit", "Files opened before it",
                   "Output tokens", "USD", "Seconds"],
-                 [[row["task"], names.get(row["size"], row["size"]), DESIGN[row["design"]], f"{row['accepted']} of {row['sessions']}",
+                 [[row["task"], names.get(row["size"], row["size"]), EVERY[row["design"]], f"{row['accepted']} of {row['sessions']}",
                    f"{row['tokens']:,.0f}", f"{row['requests']:.1f}", f"{row['requests_before_edit']:.1f}", f"{row['files_opened_before_edit']:.1f}",
                    f"{row['output_tokens']:,.0f}", f"{row['dollars']:.3f}", f"{row['seconds']:.0f}"] for row in rows])
 
@@ -54,7 +55,7 @@ def received(folder, prefix, column, key, names):
         rows = list(pilot_steps.report(steps, sessions))
     return table([column, "Design", "Input tokens", "first context sent again", "added context sent again", "share sent before the first edit",
                   *(f"{name}, characters" for name in RECEIVED.values())],
-                 [[names.get(row[key], row[key]), DESIGN[row["design"]], f"{row['input']:,.0f}", f"{row['first_context_again']:,.0f}", f"{row['growth']:,.0f}",
+                 [[names.get(row[key], row[key]), EVERY[row["design"]], f"{row['input']:,.0f}", f"{row['first_context_again']:,.0f}", f"{row['growth']:,.0f}",
                    f"{100 * row['share_until_edit']:.0f}%", *(f"{row['characters_' + kind]:,.0f}" for kind in RECEIVED)] for row in rows])
 
 
@@ -134,14 +135,38 @@ def tool_series(folder, draws):
     yield from received(folder, "tool", "Tool", "arm", ARMS)
 
 
-def document(folder, draws=10000):
-    yield "# Results of the size and tool series"
+def path_series(folder, draws):
+    with (folder / "path-sessions.csv").open(encoding="utf-8") as lines:
+        rows = list(csv.DictReader(lines))
+    with (folder / "path-sessions.csv").open(encoding="utf-8") as lines:
+        found = analysis.path_report(analysis.load(lines), draws)
+    yield "## Path series, large services only"
     yield ""
-    yield "Written by `benchmark/pilot_tables.py`. Do not edit. The method is in [I-0002](../../iterations/I-0002.md) and [I-0003](../../iterations/I-0003.md)."
+    yield (f"{len(rows)} sessions, {sum(float(row['dollars']) for row in rows):.2f} USD at list prices, "
+           f"{sum(row['accepted'] == 'True' for row in rows)} accepted. All tokens, intervals of 95%.")
+    yield from table(["Comparison", "Tasks", "Pairs", "Saving"],
+                     [[f"{EVERY[row['ours']]} over {EVERY[row['theirs']]}", " and ".join(row["tasks"]), row["pairs"], percent(row["saving"])]
+                      for row in found["main"] if row])
+    yield f"By the rule, short over long paths: **{found['verdicts'][0]}**. Short paths over layers: **{found['verdicts'][1]}**."
+    yield ""
+    yield "Short over long paths in other measures:"
+    yield from table(["Measure", "Pairs", "Saving"], [[MEASURE[row["measure"]], row["pairs"], percent(row["saving"])] for row in found["measures"] if row])
+    yield "Means per cell:"
+    yield from cells(found["cells"], "Size", {})
+    yield "What the input consists of, means over L1 and L2:"
+    yield from received(folder, "path", "Size", "size", {})
+
+
+def document(folder, draws=10000):
+    yield "# Results of the size, tool and path series"
+    yield ""
+    yield "Written by `benchmark/pilot_tables.py`. Do not edit. The method is in [I-0002](../../iterations/I-0002.md), [I-0003](../../iterations/I-0003.md) and [I-0004](../../iterations/I-0004.md)."
     yield ""
     yield from size_series(folder, draws)
     if (folder / "tool-sessions.csv").exists():
         yield from tool_series(folder, draws)
+    if (folder / "path-sessions.csv").exists():
+        yield from path_series(folder, draws)
 
 
 def text(folder, draws=10000):

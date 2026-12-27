@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -157,7 +158,8 @@ def check_restart(call, checkpoint):
 
 
 def wait_until_ready(call, process=None):
-    deadline = time.monotonic() + 30
+    # A large service on a busy computer can need longer than the usual 30 seconds.
+    deadline = time.monotonic() + float(os.environ.get("STOCKROOM_READY_SECONDS", "30"))
     while True:
         if process is not None and process.poll() is not None:
             raise RuntimeError(f"Stockroom exited with status {process.returncode} before becoming ready")

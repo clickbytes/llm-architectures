@@ -2,6 +2,7 @@
 
     python -B -m benchmark.pilot_analysis sessions.csv
     python -B -m benchmark.pilot_analysis --tools tool-sessions.csv
+    python -B -m benchmark.pilot_analysis --paths path-sessions.csv
 
 Every ratio is slices over layers between two sessions of the same task, repetition and size. A mean ratio is the
 geometric mean over the pairs, with every task weighted equally. Intervals resample the repetitions within each task.
@@ -16,7 +17,7 @@ import statistics
 import sys
 from collections import defaultdict
 
-LAYERS, SLICES = "layered", "vertical-slice"
+LAYERS, SLICES, SHORT = "layered", "vertical-slice", "short-slice"
 LOCAL, OTHERS = ("L1", "L2"), ("K1", "K2", "S1", "S2")
 MEASURES = ("tokens", "requests", "read_before_edit", "output_tokens", "dollars", "seconds")
 
@@ -177,6 +178,39 @@ def gain(sessions, measure, arm, designs=(LAYERS, SLICES), draws=10000, seed=1):
                 saving=(saving(level(logs)), *interval(savings)))
 
 
+def contrast(sessions, measure, ours, theirs, tasks=LOCAL, draws=10000, seed=1):
+    """Saving of one design over another at one size, in pairs of one task and repetition, each task weighted equally."""
+    turned = {(task, repetition, "one", SLICES if design == ours else LAYERS): row
+              for (task, repetition, _, design), row in sessions.items() if design in (ours, theirs)}
+    logs = {task: found for task, found in pairs(turned, "one", measure, tasks).items() if found}
+    if not logs:
+        return None
+    rng, savings = random.Random(seed), []
+    for _ in range(draws):
+        savings.append(saving(level(logs, {task: rng.choices(sorted(found), k=len(found)) for task, found in logs.items()})))
+    return dict(measure=measure, ours=ours, theirs=theirs, tasks=list(tasks), pairs=sum(map(len, logs.values())),
+                saving=(saving(level(logs)), *interval(savings)))
+
+
+def path_verdict(found):
+    """The rule of I-0004, fixed before the sessions. It reads a saving and not a change of savings."""
+    said = []
+    if found["saving"][1] > 0:
+        said.append("supports that it saves tokens")
+    if found["saving"][2] < .10:
+        said.append("speaks against a saving that matters")
+    return " but ".join(said) or "inconclusive"
+
+
+def path_report(sessions, draws=10000):
+    order = (SHORT, SLICES), (SHORT, LAYERS), (SLICES, LAYERS)
+    made = dict(main=[contrast(sessions, "tokens", *pair, tasks, draws) for pair in order for tasks in (LOCAL, *((t,) for t in LOCAL))])
+    made["verdicts"] = [path_verdict(row) for row in made["main"][::3][:2]]
+    made["measures"] = [contrast(sessions, m, SHORT, SLICES, draws=draws) for m in MEASURES[1:]]
+    made["cells"] = list(cells(sessions))
+    return rounded(made)
+
+
 def tool_report(sessions, draws=10000):
     arms = sorted({key[2] for key in sessions} - {"plain"})
     made = dict(gains=[gain(sessions, m, arm, designs, draws) for arm in arms for m in MEASURES
@@ -213,7 +247,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("sessions", type=argparse.FileType("r", encoding="utf-8"))
     parser.add_argument("--tools", action="store_true", help="the series with navigation tools")
+    parser.add_argument("--paths", action="store_true", help="the series with shorter paths")
     args = parser.parse_args()
+    if args.paths:
+        json.dump(path_report(load(args.sessions)), sys.stdout, indent=1)
+        return
     json.dump(tool_report(load(args.sessions, "arm")) if args.tools else report(load(args.sessions)), sys.stdout, indent=1)
     print()
 

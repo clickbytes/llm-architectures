@@ -30,6 +30,7 @@ from benchmark import clients, manifest, reading, tooling, usage
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGNS = ("layered", "vertical-slice")
+SHORT = "short-slice"  # vertical-slice with shorter paths and the same contents, see short_paths
 SIZES = ("small", "large", "area")  # "area" is the large service without the other areas
 TASKS = ("L1", "L2")
 OTHERS = ("K1", "K2", "S1", "S2")
@@ -80,11 +81,37 @@ def tools(seed, repetitions=8):
             yield dict(run=name, task=task, repetition=repetition, design=design, size="large", arm=arm)
 
 
+def paths(seed, repetitions=16):
+    """The third series: large services only, slices with their usual and with shorter paths, and layers."""
+    rng = random.Random(seed)
+    blocks = [(task, repetition) for task in TASKS for repetition in range(1, repetitions + 1)]
+    rng.shuffle(blocks)
+    for task, repetition in blocks:
+        cells = [*DESIGNS, SHORT]
+        rng.shuffle(cells)
+        for design in cells:
+            name = sha256(f"{seed}-{task}-{repetition}-{design}-paths".encode()).hexdigest()[:8]
+            yield dict(run=name, task=task, repetition=repetition, design=design, size="large")
+
+
 def calibration(seed):
     return block(random.Random(seed), seed, "CAL", 1, SIZES[:2])
 
 
+def short_paths(files):
+    """Slices with one file per feature right in the folder of its area. Only names change, no contents.
+
+    Features/Inventory/Reserve/ReserveHandler.cs becomes Features/Inventory/Reserve.cs.
+    """
+    moved = {re.sub(r"^(Features/\w+/)(\w+)/\2Handler\.cs$", r"\1\2.cs", name): text for name, text in files.items()}
+    if len(moved) != len(files):
+        raise ValueError("two files would get the same name")
+    return moved
+
+
 def sources(design, size, commit):
+    if design == SHORT:
+        return short_paths(sources("vertical-slice", size, commit))
     if size == "small":
         return tooling.committed(commit, design)
     from benchmark import growth
@@ -384,7 +411,8 @@ def free_port():
 def judge(module, words, out, name):
     port = free_port()
     done = subprocess.run([sys.executable, "-B", "-m", module, *words, "--port", str(port), "--app", str(out / "app/Stockroom.dll")],
-                          cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+                          cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          env=os.environ | dict(STOCKROOM_READY_SECONDS="120"))
     (out / name).write_text(done.stdout + done.stderr, encoding="utf-8")
     return done.returncode == 0
 
@@ -409,13 +437,13 @@ def grade(folder, task, root):
     return result
 
 
-def one(root, trial, files, prompt):
+def one(root, trial, files, prompt, budget=TOTAL_DOLLARS):
     folder = root / "runs" / trial["run"]
     target = folder / "result.json"
     if target.exists():
         return json.loads(target.read_text(encoding="utf-8"))
     spent = sum(row.get("dollars") or DOLLARS for row in results(root))
-    if spent + DOLLARS > TOTAL_DOLLARS:
+    if spent + DOLLARS > budget:
         raise RuntimeError(f"the budget is used up at {spent:.2f} USD")
     row = session(root, trial, files, prompt)
     row.update(measure(folder, files))
@@ -471,21 +499,22 @@ def table(rows, out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["plan", "tools", "calibration", "run", "table"])
+    parser.add_argument("action", choices=["plan", "tools", "paths", "calibration", "run", "table"])
     parser.add_argument("--stockroom", type=Path, help="published stockroom.dll, for the tool arm")
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--seed", type=int)
     parser.add_argument("--commit", default="HEAD", help="commit that supplies the small services")
     parser.add_argument("--jobs", type=int, default=5)
+    parser.add_argument("--budget", type=float, default=TOTAL_DOLLARS, help="USD at list prices for this folder")
     parser.add_argument("--port", type=int, default=20000, help="first of 12000 ports for grading, apart from other series")
     parser.add_argument("--only", nargs="+", help="run only these sizes or designs")
     args = parser.parse_args()
     root = args.root.resolve()
     if ROOT == root or ROOT in root.parents:
         parser.error("--root must lie outside the checkout")
-    if args.action in ("plan", "tools", "calibration"):
-        print(json.dumps(list(dict(plan=plan, tools=tools, calibration=calibration)[args.action](args.seed)), indent=1))
+    if args.action in ("plan", "tools", "paths", "calibration"):
+        print(json.dumps(list(dict(plan=plan, tools=tools, paths=paths, calibration=calibration)[args.action](args.seed)), indent=1))
     elif args.action == "table":
         table([dict(row, outside=reached_outside(root / "runs" / row["run"])) for row in results(root)], sys.stdout)
     else:
@@ -500,7 +529,8 @@ def main():
         texts = manifest.prompts()
         files = {(d, s): sources(d, s, args.commit) for d, s in {(t["design"], t["size"]) for t in trials}}
         with ThreadPoolExecutor(args.jobs) as pool:
-            for row in pool.map(lambda t: one(root, t, files[t["design"], t["size"]], told(texts[t["task"]], t)), trials):
+            for row in pool.map(lambda t: one(root, t, files[t["design"], t["size"]], told(texts[t["task"]], t),
+                                              args.budget), trials):
                 print(brief(row), flush=True)
 
 
