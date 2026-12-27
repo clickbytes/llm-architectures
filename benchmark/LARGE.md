@@ -54,3 +54,37 @@ One specification and one generator produce the code, so it is more regular than
 written by many people over years. The number of operations per entity decides how long layered
 files become. It is a choice, not a measurement, and the main reason for caution. The author of
 these rules knows the hypothesis.
+
+## As built
+
+Measured on the output of `growth.py` as committed in f7debe4, before the first main session.
+
+| | Layers | Slices |
+|---|---|---|
+| Lines of C# | 101,406 | 120,594 |
+| Characters | 4,628,725 | 5,497,419 |
+| Files | 1,172 | 4,441 |
+| Median and longest service, lines | 134 and 189 | |
+| Median and longest repository, lines | 132 and 189 | |
+| Median and longest handler, lines | | 26 and 54 |
+| Hash of the sources given to sessions | c4a4f49ab929 | baa5707bf640 |
+
+64 areas, 325 entities and 4,540 routes. Slices are 19% longer because each handler repeats its opening and reading
+of rows. The middle size of the series holds the grown inventory area alone: 912 lines in 16 files in layers and 1,062 in 47 in slices.
+
+| Check | Result |
+|---|---|
+| Compiler | No warnings in either design |
+| Same requests to both services, `growth.py --compare` | 37,946 requests, 0 differences. Every route succeeded at least once. |
+| `benchmark.equivalence` on the inventory routes | 282 steps, 0 differences |
+| Public probe with restart | Passed by both |
+| Reference solutions of all seven cards, two gradings each | 14 of 14 accepted |
+| Unchanged services on CAL, L1 and L2 | 6 of 6 refused, with regression passed |
+| Independent review | Nothing found that favors a design on L1 or L2 |
+
+Where the rules were not met to the letter. The SQL text differs in places, because slices send some pairs of statements as one command. The three grown
+inventory repositories gained one `using` line and a private read helper. The comment in the small `DbSession.cs` stayed.
+
+Choices that may favor a design. A shared read helper shortens layered repositories, while slices repeat the loop. State changes are written out in
+layered services, which lengthens them. Operations stand in random order within a file. Slice names hold the entity, method names in layers do not.
+A broad search returns more text in slices: "history" gives 365k characters against 158k, `"/history` 2.0k against 1.6k.

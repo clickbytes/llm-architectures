@@ -1,6 +1,7 @@
 """Draw the figures of the size comparison from its table of sessions. Needs matplotlib.
 
     python -B -m benchmark.pilot_figures sessions.csv analysis
+    python -B -m benchmark.pilot_figures --tools tool-sessions.csv analysis
 """
 
 import argparse
@@ -13,6 +14,7 @@ COLORS = {analysis.LAYERS: "#257de0", analysis.SLICES: "#f47230"}
 MARKS = {analysis.LAYERS: "o", analysis.SLICES: "D"}
 NAMES = {analysis.LAYERS: "Layers", analysis.SLICES: "Slices"}
 SIZES = {"small": "Small", "area": "Grown area", "large": "Large"}
+ARMS = {"plain": "No tool", "stockroom": "stockroom read", "codegraph": "CodeGraph"}
 INK, QUIET, GRID = "#191919", "#666666", "#e4e4e4"
 
 
@@ -23,10 +25,10 @@ def frame(axes):
     axes.tick_params(colors=QUIET, length=0, labelsize=9)
 
 
-def dots(sessions, axes, task, measure, scale, legend):
+def dots(sessions, axes, task, measure, scale, legend, places=SIZES):
     """Every session as one mark, the geometric mean as a line beside its value."""
     top = 0
-    for place, size in enumerate(SIZES):
+    for place, size in enumerate(places):
         for shift, design in ((-.17, analysis.LAYERS), (.17, analysis.SLICES)):
             values = [row[measure] / scale for (t, _, s, d), row in sorted(sessions.items())
                       if (t, s, d) == (task, size, design) and row[measure]]
@@ -41,8 +43,8 @@ def dots(sessions, axes, task, measure, scale, legend):
             axes.plot([x - .14, x + .14], [middle] * 2, color=INK, linewidth=2, zorder=4)
             axes.annotate(f"{middle:.0f}", (x, max(values)), xytext=(0, 6), textcoords="offset points",
                           ha="center", fontsize=9, color=INK)
-    axes.set_xticks(range(len(SIZES)), SIZES.values())
-    axes.set_xlim(-.5, len(SIZES) - .5)
+    axes.set_xticks(range(len(places)), places.values())
+    axes.set_xlim(-.5, len(places) - .5)
     axes.set_ylim(0, top * 1.12)
     axes.grid(axis="y", color=GRID, linewidth=.8)
     axes.set_axisbelow(True)
@@ -50,13 +52,13 @@ def dots(sessions, axes, task, measure, scale, legend):
     frame(axes)
 
 
-def sessions_figure(sessions, target, measure="tokens", scale=1000, unit="Thousand tokens per session"):
+def sessions_figure(sessions, target, measure="tokens", scale=1000, unit="Thousand tokens per session", places=SIZES):
     import matplotlib
     matplotlib.use("Agg")
     from matplotlib import pyplot
     figure, axes = pyplot.subplots(1, 2, figsize=(8, 3.8), sharey=True)
     for panel, task in zip(axes, analysis.LOCAL):
-        dots(sessions, panel, task, measure, scale, panel is axes[0])
+        dots(sessions, panel, task, measure, scale, panel is axes[0], places)
     highest = max(panel.get_ylim()[1] for panel in axes)
     axes[0].set_ylim(0, highest)
     axes[0].set_ylabel(unit, color=QUIET, fontsize=9)
@@ -102,9 +104,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("sessions", type=Path)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--tools", action="store_true", help="the series with navigation tools")
     args = parser.parse_args()
     with args.sessions.open(encoding="utf-8") as lines:
-        sessions = analysis.load(lines)
+        sessions = analysis.load(lines, "arm" if args.tools else "size")
+    if args.tools:
+        sessions_figure(sessions, args.folder / "tool-tokens.png", places=ARMS)
+        return
     sessions_figure(sessions, args.folder / "size-tokens.png")
     savings_figure(analysis.report(sessions), args.folder / "size-savings.png")
 
