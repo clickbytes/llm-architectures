@@ -10,10 +10,10 @@ attempts divided by the number of correct deliveries. Failed attempts count
 toward the total. Read the ratio alongside the success rate. Missing usage
 or zero deliveries leaves the ratio undefined.
 
-**Design stage.** No model trials have run. The four services answer alike in
-[the same HTTP steps](claims/C-0001.md) on Windows and in the offline Linux container, and
-every task card has a checked solution in each. Real agents, their usage records and their isolation still
-need the calibration runs.
+**First sessions are running.** Since 27 December 2026 Claude Code works on the layered and the sliced service at two
+sizes, about 200 and about 100,000 lines. The [forecasts and the rule](iterations/I-0002.md) were
+committed before the first session. No result is computed yet. The four small services answer alike in
+[the same HTTP steps](claims/C-0001.md).
 
 **What the preparation suggests, without a model.** Besides the task, each request of
 Claude Code or Codex carries [more tokens](benchmark/OVERHEAD.md) than the whole source of any
