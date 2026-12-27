@@ -125,8 +125,9 @@ No claim is derived yet.
 
 | Needs | Open |
 | --- | --- |
+| data (the project can do these unaided) | T-0005 Close the measurement gaps found before calibration |
 | active I-0001 | Q-0002 Can we measure changes reliably in isolated workspaces? |
-| author | T-0002 Calibrate trial limits and freeze the comparison before paid runs |
+| author | Q-0003 Can services of this size reveal a 20% token saving?<br>T-0002 Calibrate trial limits and freeze the comparison before paid runs<br>T-0003 Choose how to keep the four baselines fair before freezing them<br>T-0004 Choose the scale and primary metric of the pilot |
 
 ## Recent versions
 

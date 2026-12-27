@@ -36,3 +36,4 @@ The questions this work has not settled, each with what would close it and what 
 | Id | Question | Status | Needs or iteration | What would close it |
 | --- | --- | --- | --- | --- |
 | [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
+| [Q-0003](../questions/Q-0003.md) | Can services of this size reveal a 20% token saving? | proposed | blocked · author | Measure the fixed overhead per request and the number of requests per session in E000. Compare them with the limits in the scale model. An overhead above 4.7k tokens per request rules out a 20% saving through one readin… |

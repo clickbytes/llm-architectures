@@ -12,6 +12,12 @@ Generated from the question records in `questions/`: where the thinking forks, w
 
 **What would close it.** Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison.
 
+## Q-0003 · Can services of this size reveal a 20% token saving?
+
+**Status:** proposed · **Needs:** data, author · [record](questions/Q-0003.md)
+
+**What would close it.** Measure the fixed overhead per request and the number of requests per session in E000. Compare them with the limits in the scale model. An overhead above 4.7k tokens per request rules out a 20% saving through one reading of the source on L1 and L2 together. A saving through fewer requests stays possible and needs its own observation.
+
 ## Settled
 
 - [Q-0001](questions/Q-0001.md) · What is the hypothesis, stated so that an observation could refute it? · answered by D-0002
