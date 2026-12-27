@@ -11,9 +11,16 @@ attempts divided by the number of correct deliveries. Failed attempts count
 toward the total. Read the ratio alongside the success rate. Missing usage
 or zero deliveries leaves the ratio undefined.
 
-**Design stage.** No model trials have run. The candidates share an HTTP
-contract and SQLite seed data. Equivalence, agent isolation, accounting and
-independent grading still require end-to-end verification.
+**Design stage.** No model trials have run. The four services answer alike in
+[the same HTTP steps](claims/C-0001.md) on Windows and in the offline Linux container, and
+every task card has a checked solution in each. Real agents, their usage records and their isolation still
+need the calibration runs.
+
+**What the preparation suggests, without a model.** Besides the task, each request of
+Claude Code or Codex carries [more tokens](benchmark/OVERHEAD.md) than the whole source of any
+of these services. So the number of requests can matter more than the amount of source. A
+reader who follows names from file to file needs [two steps fewer in slices](benchmark/NAVIGATION.md)
+than in layers. A reader who opens everything at once needs none, and then the designs hardly differ.
 
 | Start here | What to look for |
 |---|---|
@@ -22,6 +29,8 @@ independent grading still require end-to-end verification.
 | [Measurement protocol](benchmark/README.md) | Token and time accounting, paired comparisons and reliability |
 | [Trial preparation](benchmark/RUNNER.md) and [Docker](docker/README.md) | Isolated inputs, client previews and [Linux smoke checks](docker/CI.md) |
 | [Calibration](benchmark/CALIBRATION.md) | Evidence needed before running the pilot |
+| [Client overhead](benchmark/OVERHEAD.md), [scale](benchmark/SCALE.md) and [reading steps](benchmark/NAVIGATION.md) | What a saving would have to come from |
+| [CodeGraph, RTK and a reflective command](benchmark/TOOLING.md) | What tools print compared with the source they replace |
 | [Dependency checks](benchmark/BOUNDARIES.md) | Design-specific checks alongside functional results |
 | [Study roadmap](STUDY.md) and [feature catalogue](benchmark/catalogue.md) | Later work including tactical DDD and cumulative changes |
 

@@ -5,3 +5,10 @@ What changed in what a reader is given, by version. Every entry says which way i
 Version numbers: `0.Y.Z`, where `Y` is the iteration and `Z` an erratum to it. Whether the formulation in HYPOTHESIS.md changed is not in the number: a decision record says so, and [VERSIONS.md](VERSIONS.md) shows it. `1.0.0` is reserved for the first formulation with explicit assumptions, its core claims derived, and at least one falsifiable prediction that was not put in by hand. Tooling and rules take no number. A version is in progress until this file has a section for it.
 
 ## Unreleased
+
+- [neutral] The four services agree on 220 HTTP steps on Windows and Linux. Before the repairs ModuleApps returned other field names, and no service could start in the trial container.
+- [for] The layered service now keeps its rules in services, so its patches for L1 and L2 touch 652 tokens of source against 444 in slices. Before that, layers led with 323. One moved class changed the gap from 546 to 208, so this follows a layout more than an architecture.
+- [against] Client overhead is measured at 4.4k to 12.3k tokens per request without the prompt. A 20% saving through one reading of the source is out of reach for Codex and an extreme case for Claude Code. This overturns the forecast of 8k to 20k for Claude Code.
+- [for] A reader who follows names needs five requests in layers and three in slices on all six cards. In a model with 8 working requests slices then save 16% on local changes.
+- [against] At the present size reading a whole service at once is cheaper than following names, and then slices save 1% to 3%. The pilot may show no difference because its services are small.
+- [neutral] CodeGraph, RTK and a reflective command print less than the source they replace, but none can save much at this size. Three forecasts about CodeGraph and RTK failed.
