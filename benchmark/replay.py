@@ -34,6 +34,8 @@ def observation(trial, result, events, ledger=None):
         for part, total in (*zip(fields[2:], fields[:2]), ("cache_write_input_tokens", "input_tokens")):
             if ledger.get(part) is not None and ledger[part] > ledger[total]:
                 raise ValueError(f"invalid ledger: {part}")
+        if type(ledger.get("covers_open_request", False)) is not bool:
+            raise ValueError("invalid ledger: covers_open_request")
     if row["stop"] == "submitted":
         totals = normalize(trial["agent"], events)
         if ledger is not None:
@@ -47,7 +49,9 @@ def observation(trial, result, events, ledger=None):
             totals["model_requests"], source = (ledger or {}).get("model_requests"), "receipt"
     else:
         # Never charge an interrupted prefix as a complete stream. A client log ends at the same point.
-        complete = ledger if ledger is not None and ledger["source"] in INDEPENDENT else {}
+        # Another receipt can end there too, so it has to say that it holds the request that was cut off.
+        whole = ledger is not None and ledger["source"] in INDEPENDENT and ledger.get("covers_open_request")
+        complete = ledger if whole else {}
         totals, source = {field: complete.get(field) for field in fields}, "receipt"
     for field, measured in totals.items():
         stated = row[field]

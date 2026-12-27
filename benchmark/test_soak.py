@@ -108,7 +108,7 @@ def exercise(root, seconds):
         for trial in rows:
             if trial["repetition"] != 1:
                 controller.record(root / trial["run_id"] / "ledger.json", dict(run_id=trial["run_id"],
-                    source="provider-bill", input_tokens=25, output_tokens=5))
+                    source="provider-bill", covers_open_request=True, input_tokens=25, output_tokens=5))
         settled = replay.replay(root, seconds, None)
         for cell in settled["cells"]:
             if cell["efficiency"]["all"]["tokens_per_success"] != 120:

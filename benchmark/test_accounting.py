@@ -41,7 +41,8 @@ class AccountingTests(unittest.TestCase):
         result = dict(run_id="first", stop="timeout", input_tokens=80, output_tokens=20)
         row = observation(self.trial, result, [self.event])
         self.assertIsNone(row["input_tokens"])
-        ledger = dict(source="provider-bill", run_id="first", input_tokens=100, output_tokens=30)
+        ledger = dict(source="provider-bill", run_id="first", covers_open_request=True, input_tokens=100,
+                      output_tokens=30)
         with self.assertRaises(ValueError):
             observation(self.trial, result, [], ledger)
         minimal = dict(run_id="first", stop="timeout")
@@ -146,8 +147,19 @@ class AccountingTests(unittest.TestCase):
         receipt = dict(run_id="first", input_tokens=80, output_tokens=20, model_requests=7)
         row = observation(self.trial, result, [], receipt | dict(source="client-log"))
         self.assertEqual((row["input_tokens"], row["model_requests"], row["model_requests_source"]), (None,) * 3)
-        row = observation(self.trial, result, [], receipt | dict(source="wire-receipt"))
-        self.assertEqual((row["input_tokens"], row["model_requests"], row["model_requests_source"]), (80, 7, "receipt"))
+
+    def test_receipt_of_an_interrupted_session_must_cover_the_open_request(self):
+        result = dict(run_id="first", stop="timeout")
+        receipt = dict(run_id="first", source="wire-receipt", input_tokens=80, output_tokens=20, model_requests=7)
+        for claim, expected in (({}, (None,) * 3), (dict(covers_open_request=False), (None,) * 3),
+                                (dict(covers_open_request=True), (80, 7, "receipt"))):
+            with self.subTest(claim=claim):
+                row = observation(self.trial, result, [], receipt | claim)
+                self.assertEqual((row["input_tokens"], row["model_requests"], row["model_requests_source"]), expected)
+        with self.assertRaises(ValueError):
+            observation(self.trial, result, [], receipt | dict(covers_open_request="yes"))
+        row = observation(self.trial, result, [], receipt | dict(source="client-log", covers_open_request=True))
+        self.assertIsNone(row["input_tokens"])
 
     def test_codex_cache_writes_are_a_separate_subset(self):
         self.event["usage"]["cache_write_input_tokens"] = 30
@@ -175,7 +187,8 @@ class AccountingTests(unittest.TestCase):
         stopped = result | dict(stop="timeout")
         self.assertIsNone(observation(trial, stopped, stream)["model_requests"])
         self.assertIsNone(observation(trial, stopped, stream, ledger)["model_requests"])
-        self.assertEqual(observation(trial, stopped, stream, ledger | dict(model_requests=4))["model_requests"], 4)
+        self.assertEqual(observation(trial, stopped, stream, ledger | dict(
+            model_requests=4, covers_open_request=True))["model_requests"], 4)
 
     def test_calibration_replay_reports_requests_from_results_without_the_field(self):
         streams = {"claude-code": self.claude_stream(("a", 3, 0, 10), ("b", 2, 10, 5)), "codex": [self.event]}

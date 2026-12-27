@@ -199,8 +199,12 @@ source names one of three kinds.
 | `client-log` | Written by the client, such as a Codex session file or OpenTelemetry export. It repeats the numbers of the event stream. | No. |
 
 An independent receipt also restores the totals of an interrupted session if it
-covers the request in flight. A client log cannot, since it ends at the same
-point as the stream. Retain the original receipt privately for review. The
+covers the request in flight and says so with `"covers_open_request": true`.
+Without that statement replay leaves the totals unknown. A client log cannot
+restore them, since it ends at the same point as the stream. `benchmark.usage`
+with `stopped` reports the least that such a session used, which is no total. In
+data passed to `benchmark.score --results`, record null for these sessions too.
+The scorer cannot tell a prefix from a total. Retain the original receipt privately for review. The
 label alone verifies nothing. Never submit the completed prefix of a failed
 stream as the full session.
 E000 replay reports outcomes and coverage without pooling them with E001.
