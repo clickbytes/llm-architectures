@@ -94,6 +94,65 @@ accidental changes on a trusted controller. They cannot authenticate a
 replacement of the whole archive. External data without receipts has
 unverified provenance.
 
+## Synthetic end-to-end run
+
+`benchmark.bridge` connects dispatch to Docker on a Linux host. It stages the
+eight E000 trials, runs a [synthetic client](synthetic_client.py) that applies a
+given patch and calls `stockroom-test`, grades each sealed submission and prints
+the calibration assessment. It calls no model and gives the containers no
+network. Run it from a clean checkout as a non-root user of the `docker` group.
+The series directory must be new and outside the checkout.
+
+```sh
+python3 -B -m benchmark.bridge /private/E000 --image "$STOCKROOM_IMAGE" \
+  --acceptance benchmark/private/acceptance.py --patches /private/patches --seconds 300
+```
+
+`--patches` holds one private `DESIGN.json` per design. Its keys are workspace
+paths. A string is the whole new file. A list holds pairs of old and new text,
+and each old text must occur exactly once. The exit status is nonzero while an
+objection remains. A synthetic series always keeps two kinds. It lacks live
+controller evidence, and each trial lacks a usage receipt.
+
+The agent container has the limits of [docker/compose.yaml](../docker/compose.yaml),
+the workspace, and read-only mounts of the public probe and the client. The bridge
+verifies the created container with [benchmark.isolation](isolation.py) before
+the client and the clock start. The client is the first process of the container,
+so its exit or the deadline ends every other process. The container is then
+removed and `container.json` keeps its configuration and final state.
+
+An infrastructure failure stops the series without a `result.json`, so replay
+cannot score the trial. Causes are a container that never starts, a transport that
+contradicts its exit status, a grader that dies, and a client that could not work.
+The last one needs all of the following. The client exited with status 0. It
+attempted at least one tool command or edit. Every attempt is known to have
+failed. The workspace still equals the staged sources. The bridge then writes
+`infrastructure.json`. An agent that changed a file, or completed any command, and
+then gave up on a failing build keeps its own result.
+
+Each of two grading jobs is a fresh container without network. It sees a read-only
+copy of the submission and the evaluator, which no agent container mounts.
+[The grader](grader.py) builds only `.cs` files, `Stockroom.csproj` and
+`application.json`, and reports its decisions through its exit status. The
+submission runs as the same user as the evaluator inside that container. It could
+read the evaluator and write to the grading log, so review the log before trusting
+a grade. The bridge sets `integrity` from the seal alone.
+
+Check the misbehaving modes of the client on the same host. They hang, fail, leave
+a process behind, write outside the workspace, make it unsealable and fail every
+command. With the acceptance suite the same command also checks that the graders
+reject an unchanged service, one that does not compile and one that breaks the
+baseline.
+
+```sh
+STOCKROOM_BRIDGE_IMAGE="$STOCKROOM_IMAGE" \
+  STOCKROOM_BRIDGE_ACCEPTANCE="$PWD/benchmark/private/acceptance.py" \
+  python3 -B -m unittest -v benchmark.test_bridge_host
+```
+
+A real client needs a network path to its provider, which this profile denies.
+The bridge does not supply one.
+
 ## Optional real-clock checks
 
 The normal test suite skips two long-running checks. In a disposable test
@@ -127,7 +186,8 @@ The preview contains arguments only. Resolve the trusted executable inside
 the isolated client environment, use the staged project as its working
 directory, pass arguments as separate values and send the task on stdin.
 Never execute the printed JSON as shell input. A site-specific bridge must
-own isolation, authorization and teardown. No live bridge is bundled.
+own isolation, authorization and teardown. The bundled bridge runs only the
+synthetic client.
 
 Local help was inspected for Codex CLI 0.180.0 and Claude Code 2.1.358. See
 [S-0007](../sources/S-0007.md) and [S-0008](../sources/S-0008.md).
