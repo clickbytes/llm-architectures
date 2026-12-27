@@ -8,6 +8,8 @@ Version numbers: `0.Y.Z`, where `Y` is the iteration and `Z` an erratum to it. W
 
 - [against] First sessions with a real agent, 232 of them. Slices saved 4% of the tokens at 180 lines and -8% at 111,000, so size does not bring their advantage out. This overturns the forecast of 5% to 25% and the idea that small services hide the effect.
 - [against] In the large service an agent reads less than half as much source in slices, and file lists and search results use that saving up. Long paths may be the reason.
+- [for] On the large services a command that prints the code of one route cut the tokens of a session by 41% (33% to 48%) in both designs. The forecast of 20% to 45% held. The tasks name the route, which is its best case.
+- [against] CodeGraph saved no tokens there (-9%, -23% to 2%). Its first answer never showed the method to change.
 - [neutral] The two deciding tasks disagree at the large size, 7% and -25%. A comparison of designs needs more tasks before more repetitions.
 - [neutral] The four services agree on 220 HTTP steps on Windows and Linux. Before the repairs ModuleApps returned other field names, and no service could start in the trial container.
 - [for] The layered service now keeps its rules in services, so its patches for L1 and L2 touch 652 tokens of source against 444 in slices. Before that, layers led with 323. One moved class changed the gap from 546 to 208, so this follows a layout more than an architecture.

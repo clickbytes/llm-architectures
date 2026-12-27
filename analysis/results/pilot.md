@@ -109,3 +109,78 @@ The same characters for each task alone at the large size, in thousands:
 | L1 | slices | 4.9 | 12.9 | 10.3 | 1.8 | 29.8 |
 | L2 | layers | 10.6 | 9.9 | 3.7 | 2.3 | 26.5 |
 | L2 | slices | 7.5 | 15.1 | 9.5 | 1.7 | 33.8 |
+
+## Tool series, large services only
+
+96 sessions, 9.99 USD at list prices, 96 accepted, 3 of them graded twice because the service started too slowly the first time. Saving against sessions without a tool.
+
+| Tool | Measure | Designs | Pairs | Saving of the tool |
+|---|---|---|---|---|
+| `codegraph explore` | All tokens | layers and slices | 32 | -9% (-23% to 2%) |
+| `codegraph explore` | All tokens | layers | 16 | -27% (-45% to -12%) |
+| `codegraph explore` | All tokens | slices | 16 | 6% (-14% to 21%) |
+| `codegraph explore` | Requests | layers and slices | 32 | 13% (7% to 19%) |
+| `codegraph explore` | Requests | layers | 16 | 14% (7% to 21%) |
+| `codegraph explore` | Requests | slices | 16 | 12% (3% to 20%) |
+| `codegraph explore` | Tokens added before the first edit | layers and slices | 32 | -16% (-30% to -3%) |
+| `codegraph explore` | Output tokens | layers and slices | 32 | 18% (10% to 25%) |
+| `codegraph explore` | List price | layers and slices | 32 | -4% (-13% to 4%) |
+| `codegraph explore` | Duration | layers and slices | 32 | 17% (-4% to 34%) |
+| `stockroom read` | All tokens | layers and slices | 32 | 41% (33% to 48%) |
+| `stockroom read` | All tokens | layers | 16 | 42% (32% to 51%) |
+| `stockroom read` | All tokens | slices | 16 | 40% (26% to 51%) |
+| `stockroom read` | Requests | layers and slices | 32 | 22% (17% to 26%) |
+| `stockroom read` | Requests | layers | 16 | 27% (21% to 32%) |
+| `stockroom read` | Requests | slices | 16 | 16% (7% to 24%) |
+| `stockroom read` | Tokens added before the first edit | layers and slices | 32 | 75% (67% to 82%) |
+| `stockroom read` | Output tokens | layers and slices | 32 | 2% (-8% to 11%) |
+| `stockroom read` | List price | layers and slices | 32 | 28% (18% to 36%) |
+| `stockroom read` | Duration | layers and slices | 32 | 2% (-19% to 19%) |
+
+Each task alone, all tokens, both designs. This table was added after the result was known:
+
+| Tool | Task | Pairs | Saving of the tool |
+|---|---|---|---|
+| `codegraph explore` | L1 | 16 | -2% (-23% to 14%) |
+| `codegraph explore` | L2 | 16 | -17% (-33% to -3%) |
+| `stockroom read` | L1 | 16 | 49% (39% to 57%) |
+| `stockroom read` | L2 | 16 | 33% (18% to 44%) |
+
+On the busy computer a check of the agent ended on a time limit in some sessions: no tool 11, `stockroom read` 6, `codegraph explore` 4. Saving without the pairs they belong to, also a look back: `codegraph explore` -18% (-35% to -3%) in 18 pairs, `stockroom read` 44% (36% to 50%) in 17 pairs.
+
+Saving of slices over layers within each arm:
+
+| Tool | Pairs | No tool | With the tool | Change in points |
+|---|---|---|---|---|
+| `codegraph explore` | 16 | 1% (-16% to 14%) | 26% (14% to 37%) | 26 (6 to 45) |
+| `stockroom read` | 16 | 1% (-16% to 14%) | -2% (-22% to 15%) | -3 (-26 to 18) |
+
+Calls of the tool per session, median and range: `codegraph explore` 3 (2 to 5), `stockroom read` 2 (1 to 7).
+
+Means per cell:
+
+| Task | Tool | Design | Accepted | Tokens | Requests | before the first edit | Files opened before it | Output tokens | USD | Seconds |
+|---|---|---|---|---|---|---|---|---|---|---|
+| L1 | `codegraph explore` | layers | 8 of 8 | 246,910 | 8.9 | 5.5 | 1.8 | 4,532 | 0.144 | 166 |
+| L1 | `codegraph explore` | slices | 8 of 8 | 168,685 | 7.9 | 4.2 | 0.6 | 3,894 | 0.106 | 257 |
+| L1 | no tool | layers | 8 of 8 | 200,496 | 10.1 | 6.6 | 3.1 | 5,252 | 0.127 | 287 |
+| L1 | no tool | slices | 8 of 8 | 209,549 | 10.2 | 6.9 | 3.9 | 5,274 | 0.127 | 276 |
+| L1 | `stockroom read` | layers | 8 of 8 | 118,500 | 7.4 | 2.6 | 0.4 | 4,783 | 0.089 | 216 |
+| L1 | `stockroom read` | slices | 8 of 8 | 99,597 | 7.1 | 2.8 | 0.5 | 4,850 | 0.084 | 254 |
+| L2 | `codegraph explore` | layers | 8 of 8 | 197,818 | 7.6 | 2.8 | 0.0 | 3,338 | 0.125 | 218 |
+| L2 | `codegraph explore` | slices | 8 of 8 | 162,941 | 7.8 | 4.1 | 0.4 | 2,734 | 0.093 | 159 |
+| L2 | no tool | layers | 8 of 8 | 156,235 | 9.1 | 5.5 | 1.5 | 3,801 | 0.096 | 170 |
+| L2 | no tool | slices | 8 of 8 | 149,972 | 7.8 | 4.6 | 1.6 | 3,399 | 0.100 | 184 |
+| L2 | `stockroom read` | layers | 8 of 8 | 95,562 | 6.9 | 3.4 | 0.8 | 3,929 | 0.079 | 213 |
+| L2 | `stockroom read` | slices | 8 of 8 | 116,045 | 7.9 | 2.8 | 0.2 | 3,662 | 0.078 | 245 |
+
+What the input consists of, means over L1 and L2:
+
+| Tool | Design | Input tokens | first context sent again | added context sent again | share sent before the first edit | File lists, characters | Search results, characters | Source, characters | Tool output, characters | Refusals and errors, characters |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `codegraph explore` | layers | 218,429 | 67,593 | 150,836 | 36% | 172 | 2,408 | 4,104 | 37,315 | 5,384 |
+| `codegraph explore` | slices | 162,499 | 64,002 | 98,497 | 41% | 4 | 1,446 | 2,610 | 23,966 | 5,287 |
+| no tool | layers | 173,839 | 78,391 | 95,448 | 49% | 3,543 | 6,989 | 13,880 | 0 | 3,127 |
+| no tool | slices | 175,424 | 73,307 | 102,118 | 49% | 6,318 | 14,332 | 7,566 | 0 | 2,806 |
+| `stockroom read` | layers | 102,675 | 58,338 | 44,337 | 31% | 7 | 3,374 | 1,011 | 3,773 | 2,808 |
+| `stockroom read` | slices | 103,565 | 61,406 | 42,159 | 27% | 1,766 | 2,225 | 668 | 2,740 | 425 |

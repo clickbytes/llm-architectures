@@ -1,9 +1,9 @@
-## 5. Limits
+## 6. Limits
 
 *One agent.* One client, one model and one effort level. Another model may search in another way, and the way an agent
 searches decides much of what it receives.
 
-*Names and placement together.* The two designs differ in placement and in the length of their paths. This series cannot separate them.
+*Names and placement together.* The two designs differ in placement and in the length of their paths. The size series cannot separate them.
 
 *Generated code.* One specification and one generator wrote both large services. They are more regular than code written
 by many people over years. The number of operations per entity, 10 to 18, decides how long files in layers become. That number
@@ -12,9 +12,12 @@ is a choice of this project. The author of the layout rules knew the hypothesis.
 *Two small tasks.* They disagree at the large size, so a third could turn the average either way. Both change a few lines in one place, and their text names the route. In both designs one precise search for
 the route finds the entry point. A ticket in the language of the business, without a route, could favor either design.
 
+*The best case for a route reader.* The tasks name the route exactly, and `stockroom read` was written in this project for this kind of service. A task without a route gives it no starting point.
+It shows no callers, which these tasks would not reveal as harm.
+
 *No guide to the code.* Real repositories often tell an agent where things are. These sessions had no such file.
 
-*The host.* Sessions ran on a Windows computer that was busy with other sessions, so durations are rough. Usage
+*The host.* Sessions ran on a Windows computer that was busy with other work, so durations are rough. Usage
 comes from the client's own log. The client may read only its working directory. Every session had at least one
 refused or failed command, 192 of 232 exactly one. The client cuts long output, which happened in 23 of 40 large layered sessions and in 12 of 40 sliced ones and may have helped layers.
 

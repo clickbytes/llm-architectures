@@ -148,6 +148,13 @@ def tool_series(folder, draws):
     yield from table(["Tool", "Measure", "Designs", "Pairs", "Saving of the tool"],
                      [[ARMS[row["arm"]], MEASURE[row["measure"]], " and ".join(DESIGN[d] for d in row["designs"]), row["pairs"], percent(row["saving"])]
                       for row in found["gains"] if row])
+    yield "Each task alone, all tokens, both designs. This table was added after the result was known:"
+    yield from table(["Tool", "Task", "Pairs", "Saving of the tool"], [[ARMS[row["arm"]], task, row["pairs"], percent(row["saving"])] for task, row in found["tasks"] if row])
+    slow = {arm: sum(int(row["checks_timed_out"]) > 0 for row in rows if (row["arm"] or "plain") == arm) for arm in ARMS}
+    yield ("On the busy computer a check of the agent ended on a time limit in some sessions: " + ", ".join(f"{ARMS[arm]} {n}" for arm, n in slow.items())
+           + ". Saving without the pairs they belong to, also a look back: "
+           + ", ".join(f"{ARMS[row['arm']]} {percent(row['saving'])} in {row['pairs']} pairs" for row in found["calm"] if row) + ".")
+    yield ""
     yield "Saving of slices over layers within each arm:"
     yield from table(["Tool", "Pairs", "No tool", "With the tool", "Change in points"],
                      [[ARMS[row["sizes"][1]], row["pairs"], *(percent(row["saving"][arm]) for arm in row["sizes"]),

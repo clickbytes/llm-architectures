@@ -10,3 +10,5 @@ One file per claim. A claim changes status, never statement; a wrong claim stays
 | [C-0002](../claims/C-0002.md) | Slices showed no token saving over layers that grows with the code base, in one agent configuration | observation | checked | unknown | not compared |
 | [C-0003](../claims/C-0003.md) | In a large service an agent reads less source in slices and more file lists and search results | observation | checked | unknown | not compared |
 | [C-0004](../claims/C-0004.md) | Local tasks cost 2.5 to 2.8 times as many tokens at 111,000 lines as at 180, in one agent configuration | observation | checked | unknown | not compared |
+| [C-0005](../claims/C-0005.md) | Printing the code of one route first cut the tokens of a session by 41% on large services, in one agent configuration | observation | checked | unknown | not compared |
+| [C-0006](../claims/C-0006.md) | Asking CodeGraph first saved no tokens on large services, in one agent configuration | observation | checked | unknown | not compared |

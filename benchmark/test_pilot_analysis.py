@@ -54,6 +54,8 @@ class AnalysisTests(unittest.TestCase):
             self.assertAlmostEqual(row["saving"][0], .25, 3)
         self.assertEqual([row["pairs"] for row in found["gains"][:3]], [40, 20, 20])
         self.assertAlmostEqual(found["designs"][0]["change_points"][0], 0, 3)
+        sessions["L1", 1, "plain", analysis.LAYERS]["checks_timed_out"] = 1
+        self.assertEqual(analysis.calm_gain(sessions, "stockroom", draws=50)["pairs"], 39)
 
     def test_short_paths_against_long_ones_and_layers(self):
         sessions = analysis.load(made(dict(large=.9)))

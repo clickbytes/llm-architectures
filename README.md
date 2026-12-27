@@ -7,6 +7,7 @@ A small, preregistered experiment. A real coding agent gets the same tasks on th
 at several sizes. Forecasts and the decision rule are committed before the sessions, and failed forecasts stay in the record.
 
 > **So far:** not shown. Over two tasks, slices used about as many tokens as layers at both sizes. With growth they lost ground on one task, and the other is undecided.
+> What did help, in both designs alike, was a command that shows the agent the code of one route.
 > One agent, two short tasks and generated code are a start and no verdict on architectures.
 
 [Paper](build/paper.md) · [Forecasts and rule](iterations/I-0002.md) · [Tables](analysis/results/pilot.md) · [Method of the large services](benchmark/LARGE.md) · [Open questions](OPEN_QUESTIONS.md)
@@ -65,7 +66,15 @@ lists of files and more search results. On one task that used up the saving, on 
 **It may be the names and not the architecture.** Slices repeat the name of a feature in folder and file, so their paths are longer, and the agent pays for every path it is
 shown. An estimate after the fact says that this could account for the difference. It is an [open question](questions/Q-0006.md) with [an experiment of its own](iterations/I-0004.md), which is running.
 
-All numbers are in the [tables](analysis/results/pilot.md), the outcome of every forecast is in [the record of the run](iterations/I-0002.md#result). A series with [navigation tools](iterations/I-0003.md) is running too.
+All numbers are in the [tables](analysis/results/pilot.md), the outcome of every forecast is in [the record of the run](iterations/I-0002.md#result).
+
+**A tool that finds the right place helped more than either design.** In a second series the agent was told to call a tool before opening files. The project's own
+`stockroom read` prints only the methods on the path of one route and saved a large part of the tokens in both designs. CodeGraph, a general code index, saved requests but no tokens. Its answers were long, and
+the first one never showed the method to change.
+
+![Every session on the large services as a mark, without a tool, with stockroom read and with CodeGraph](analysis/tool-tokens.png)
+
+*The tasks name their route, which favors a command that starts from a route. Whether [the advice to look for the exact route](questions/Q-0007.md) would do without any tool is open.*
 
 ## Method
 
@@ -87,7 +96,7 @@ flowchart LR
 | Agent | One configuration of Claude Code with Claude Sonnet, [pinned settings](benchmark/pins/claude-code.env), no plugins, no memory |
 | Measure | All input and output tokens of a session, failed sessions included |
 | Comparison | Pairs of sessions of the same task and repetition, geometric means, bootstrap intervals |
-| Second series | The same large services with [navigation tools](iterations/I-0003.md): the project's own `stockroom read` and CodeGraph |
+| Second series | The same large services with [navigation tools](iterations/I-0003.md#result): the project's own `stockroom read` and CodeGraph |
 
 ## Limits
 
@@ -100,18 +109,19 @@ author of the layout rules knew the hypothesis. Token counts come from the clien
 
 ### What is happening now
 
-- Last closed iteration: [I-0002](iterations/I-0002.md) Does code size change what vertical slices save?
-  - Question: [Q-0005](questions/Q-0005.md) Does the saving of vertical slices over layers grow with the size of the code base?
-  - Decision: The hypothesis stays as written, because one configuration and two tasks cannot decide it.
+- Last closed iteration: [I-0003](iterations/I-0003.md) Do navigation tools cut tokens on a large code base?
+  - Question: [Q-0004](questions/Q-0004.md) Can project tooling that describes and scaffolds features cut the tokens per feature?
+  - Decision: Navigation is the lever on this service, more than the design.
   - Direction of its changes: against
 - Under way: [I-0001](iterations/I-0001.md) Validate the experimental harness · running · on the branch `version/0.1`
-- Under way: [I-0003](iterations/I-0003.md) Do navigation tools cut tokens on a large code base? · running · on the branch `version/0.1`
 - Under way: [I-0004](iterations/I-0004.md) Do short paths give slices their token saving back? · running · on the branch `version/0.1`
-- No additional question is ready for the project to take up unaided.
+- Recommended next: [Q-0007](questions/Q-0007.md) Is it the route reader that saves tokens, or already the advice to look for the exact route?
+  - Needs: data
+  - To be worked on the branch `version/0.2`
 
 ### What stands
 
-4 claims stand: 1 assumed, 3 checked.
+6 claims stand: 1 assumed, 5 checked.
 
 No claim is derived yet.
 
@@ -119,6 +129,8 @@ No claim is derived yet.
 - [C-0002](claims/C-0002.md) · observation, checked · With Claude Code 2.1.358 and Claude Sonnet 5.6 at medium effort, on two local tasks of a generated C# service, the saving of vertical slices over layers in total tokens did not grow from about 180 to about 111,000 lines.
 - [C-0003](claims/C-0003.md) · observation, checked · On the generated service of about 111,000 lines, before its first edit on the local tasks L1 and L2, Claude Code with Claude Sonnet 5.6 received on average 6.2 thousand characters of source in vertical slices and 13.6 thousand in layers, b…
 - [C-0004](claims/C-0004.md) · observation, checked · With Claude Code 2.1.358 and Claude Sonnet 5.6 at medium effort, sessions on the same two local tasks used 2.5 times as many tokens in layers and 2.8 times as many in slices on a generated C# service of about 111,000 lines as on one of abo…
+- [C-0005](claims/C-0005.md) · observation, checked · On two small changes whose text names the route, in two generated C# services of about 100,000 and 120,000 lines, telling Claude Code 2.1.358 with Claude Sonnet 5.6 to run `stockroom read` with that route before opening files reduced the t…
+- [C-0006](claims/C-0006.md) · observation, checked · On the same tasks and services, telling Claude Code 2.1.358 with Claude Sonnet 5.6 to run `codegraph explore` (CodeGraph 1.6.7) before opening files did not reduce the total tokens of a session.
 
 ### What has been overturned
 
@@ -128,9 +140,8 @@ No claim is derived yet.
 
 | Needs | Open |
 | --- | --- |
-| data (the project can do these unaided) | T-0005 Close the measurement gaps found before calibration |
+| data (the project can do these unaided) | Q-0007 Is it the route reader that saves tokens, or already the advice to look for the exact route?<br>T-0005 Close the measurement gaps found before calibration |
 | active I-0001 | Q-0002 Can we measure changes reliably in isolated workspaces? |
-| active I-0003 | Q-0004 Can project tooling that describes and scaffolds features cut the tokens per feature? |
 | active I-0004 | Q-0006 Do long paths explain why slices do not save tokens in a large code base? |
 | author | T-0002 Calibrate trial limits and freeze the comparison before paid runs<br>T-0006 Choose client settings and service size before the pilot |
 

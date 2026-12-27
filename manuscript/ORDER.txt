@@ -5,6 +5,7 @@
 02-related.md
 03-method.md
 04-results.md
-05-limits.md
-06-claims.md
-07-open.md
+05-tools.md
+06-limits.md
+07-claims.md
+08-open.md

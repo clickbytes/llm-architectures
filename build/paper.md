@@ -13,8 +13,9 @@ grows with the code base. One agent, Claude Code with Claude Sonnet 5.6, solved 
 Forecasts and the decision rule were committed first. Slices used 4% fewer tokens (95% interval 8% fewer to 0%) on a service of about 180 lines and 8% more (1% fewer to 17% more) on one of about 111,000. By the
 rule this speaks against an advantage that grows with size in a way that matters. The two deciding tasks pointed in opposite directions on the large service, so the average says little about other
 tasks. The agent did read less source in slices there, but it received longer file lists and more search results. Paths are longer in slices, and this series cannot separate names
-from placement. A session on the large service used 2.5 to 2.8 times as many tokens as on the small one. The code is generated, and one agent and two short tasks
-decide nothing about architectures in general.
+from placement. A session on the large service used 2.5 to 2.8 times as many tokens as on the small one. In a second series of 96 sessions on the large services, a command that prints the code on the path
+of one route cut the tokens by 41% (33% to 48%) in both designs alike, and a general code index saved none. So navigation mattered more than the design. The tasks name their route, which is the best case for such a
+command. The code is generated, and one agent and two short tasks decide nothing about architectures in general.
 
 ## 1. The question
 
@@ -193,12 +194,45 @@ is the first context of 8 thousand tokens sent again with every request, and abo
 | Most of the change in tokens before the first edit appears from small to the grown area | Failed. Slices gained 20 points from small to the grown area and lost 24 from there to the large size |
 | Tasks K1, K2, S1 and S2 show a smaller saving than L1 and L2 | Not decided, -9% against -8% at the large size in 12 pairs |
 
-## 5. Limits
+## 5. Further series
+
+### 5.1 Navigation tools
+
+If the search uses up what slices save, a tool that finds the place could matter more than the design. We gave the agent one of two tools on the large services, with two lines of
+instruction. `stockroom read` is a small command of this project. It reads the compiled service, follows the calls of one route and prints only the methods on that path. `codegraph explore` belongs to CodeGraph,
+a general index of symbols, and answers a question with source text. Forecast and rule were fixed before the first of 96 sessions: L1 and L2, both designs, three arms, 8 repetitions
+([I-0003](../iterations/I-0003.md)).
+
+| Saving against sessions without a tool | `stockroom read` | `codegraph explore` |
+|---|---|---|
+| All tokens, 32 pairs | 41% (33% to 48%) | -9% (-23% to 2%) |
+| Layers, 16 pairs | 42% (32% to 51%) | -27% (-45% to -12%) |
+| Slices, 16 pairs | 40% (26% to 51%) | 6% (-14% to 21%) |
+| Requests, 32 pairs | 22% (17% to 26%) | 13% (7% to 19%) |
+| List price, 32 pairs | 28% (18% to 36%) | -4% (-13% to 4%) |
+
+![All tokens of every session on the large services by tool and design. Lines and numbers are geometric means.](../analysis/tool-tokens.png)
+
+By the rule this supports a saving by `stockroom read` and speaks against a saving by CodeGraph that matters. Both forecasts held, 20% to 45% and -15% to 10%. All 96 solutions were accepted, three of them after a
+second grading because of a slow start. The saving does not come from the busy computer: without disturbed pairs it is 44% (36% to 50%).
+
+![Characters that reached the agent before its first edit, by tool and design, means over L1 and L2.](../analysis/tool-received.png)
+
+The first call of `stockroom read` showed the method to change in 29 of 32 sessions, within a few thousand characters. The first answer of CodeGraph showed it in none of 32 and was much longer. The agents then searched as they do without a tool, and sent
+that answer again with every later request. No agent asked CodeGraph with the route alone.
+
+The result has narrow bounds. The tasks name the route as the source writes it, which is the best case for a tool that starts from a route. Building the compiled copy took 50 seconds per session in the median and is not
+counted. And no arm tested the advice to look for the exact route without a tool.
+
+With `stockroom read` the designs differ by -2% (-22% to 15%), without a tool by 1% (-16% to 14%). These fresh sessions without a tool also repeat the large cells of the size series. Their result agrees with no saving by slices, but they do not repeat the loss of
+25% on L2: here it is a saving of 5% (-22% to 23%) in 8 pairs.
+
+## 6. Limits
 
 *One agent.* One client, one model and one effort level. Another model may search in another way, and the way an agent
 searches decides much of what it receives.
 
-*Names and placement together.* The two designs differ in placement and in the length of their paths. This series cannot separate them.
+*Names and placement together.* The two designs differ in placement and in the length of their paths. The size series cannot separate them.
 
 *Generated code.* One specification and one generator wrote both large services. They are more regular than code written
 by many people over years. The number of operations per entity, 10 to 18, decides how long files in layers become. That number
@@ -207,16 +241,19 @@ is a choice of this project. The author of the layout rules knew the hypothesis.
 *Two small tasks.* They disagree at the large size, so a third could turn the average either way. Both change a few lines in one place, and their text names the route. In both designs one precise search for
 the route finds the entry point. A ticket in the language of the business, without a route, could favor either design.
 
+*The best case for a route reader.* The tasks name the route exactly, and `stockroom read` was written in this project for this kind of service. A task without a route gives it no starting point.
+It shows no callers, which these tasks would not reveal as harm.
+
 *No guide to the code.* Real repositories often tell an agent where things are. These sessions had no such file.
 
-*The host.* Sessions ran on a Windows computer that was busy with other sessions, so durations are rough. Usage
+*The host.* Sessions ran on a Windows computer that was busy with other work, so durations are rough. Usage
 comes from the client's own log. The client may read only its working directory. Every session had at least one
 refused or failed command, 192 of 232 exactly one. The client cuts long output, which happened in 23 of 40 large layered sessions and in 12 of 40 sliced ones and may have helped layers.
 
 *What a token is worth.* The measure gives every token the same weight, although repeated input costs a twentieth of new input at list prices and output five times as much.
 The table in 4.1 therefore shows the price as well.
 
-## 6. Claims and their evidence
+## 7. Claims and their evidence
 
 Every claim of this paper is listed here with its type, its status, whether it was found before in the literature, and whether its statement was compared with the source it cites. A claim that turned out wrong stays in the table as `refuted` or `withdrawn`.
 
@@ -226,13 +263,15 @@ Every claim of this paper is listed here with its type, its status, whether it w
 | [C-0002](../claims/C-0002.md) | Slices showed no token saving over layers that grows with the code base, in one agent configuration | observation | checked | unknown | not compared |
 | [C-0003](../claims/C-0003.md) | In a large service an agent reads less source in slices and more file lists and search results | observation | checked | unknown | not compared |
 | [C-0004](../claims/C-0004.md) | Local tasks cost 2.5 to 2.8 times as many tokens at 111,000 lines as at 180, in one agent configuration | observation | checked | unknown | not compared |
+| [C-0005](../claims/C-0005.md) | Printing the code of one route first cut the tokens of a session by 41% on large services, in one agent configuration | observation | checked | unknown | not compared |
+| [C-0006](../claims/C-0006.md) | Asking CodeGraph first saved no tokens on large services, in one agent configuration | observation | checked | unknown | not compared |
 
-## 7. What is open
+## 8. What is open
 
 The questions this work has not settled, each with what would close it and what it needs.
 
 | Id | Question | Status | Needs or iteration | What would close it |
 | --- | --- | --- | --- | --- |
 | [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
-| [Q-0004](../questions/Q-0004.md) | Can project tooling that describes and scaffolds features cut the tokens per feature? | proposed | active · I-0003 | First an offline comparison without a model: tokens each tool prints for a card against tokens of the files it could replace, on the current services and on synthetically enlarged ones. Then a tool series on identical c… |
 | [Q-0006](../questions/Q-0006.md) | Do long paths explain why slices do not save tokens in a large code base? | proposed | active · I-0004 | The same tasks on the large slices with one file per feature directly in the folder of its area and short file names, with unchanged contents, against the present slices and layers. A saving of the short paths over the… |
+| [Q-0007](../questions/Q-0007.md) | Is it the route reader that saves tokens, or already the advice to look for the exact route? | proposed | actionable · data | The same tasks on the large services with three arms: no advice, two lines that ask for a search of the exact route, and `stockroom read`. The advice explains the saving if it comes within 10 points of the tool. The too… |

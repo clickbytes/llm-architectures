@@ -218,10 +218,21 @@ def path_report(sessions, draws=10000):
     return rounded(made)
 
 
+def calm_gain(sessions, arm, draws=10000):
+    """The saving of an arm without the pairs in which a check of the agent ended on a time limit."""
+    both = {key: row for key, row in sessions.items() if key[2] in (arm, "plain")}
+    disturbed = {(task, repetition, design) for (task, repetition, _, design), row in both.items() if row["checks_timed_out"]}
+    return gain({key: row for key, row in both.items() if (key[0], key[1], key[3]) not in disturbed}, "tokens", arm, draws=draws)
+
+
 def tool_report(sessions, draws=10000):
     arms = sorted({key[2] for key in sessions} - {"plain"})
     made = dict(gains=[gain(sessions, m, arm, designs, draws) for arm in arms for m in MEASURES
                        for designs in ((LAYERS, SLICES), (LAYERS,), (SLICES,)) if m in ("tokens", "requests") or len(designs) == 2])
+    # Added after the result was known.
+    made["tasks"] = [(task, gain({key: row for key, row in sessions.items() if key[0] == task}, "tokens", arm, draws=draws))
+                     for arm in arms for task in LOCAL]
+    made["calm"] = [calm_gain(sessions, arm, draws) for arm in arms]
     made["designs"] = [compare(sessions, "tokens", LOCAL, "plain", arm, draws) for arm in arms]
     made["success"] = list(success(sessions, LOCAL))
     made["cells"] = list(cells(sessions))

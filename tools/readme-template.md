@@ -6,6 +6,7 @@ A small, preregistered experiment. A real coding agent gets the same tasks on th
 at several sizes. Forecasts and the decision rule are committed before the sessions, and failed forecasts stay in the record.
 
 > **So far:** not shown. Over two tasks, slices used about as many tokens as layers at both sizes. With growth they lost ground on one task, and the other is undecided.
+> What did help, in both designs alike, was a command that shows the agent the code of one route.
 > One agent, two short tasks and generated code are a start and no verdict on architectures.
 
 [Paper](build/paper.md) · [Forecasts and rule](iterations/I-0002.md) · [Tables](analysis/results/pilot.md) · [Method of the large services](benchmark/LARGE.md) · [Open questions](OPEN_QUESTIONS.md)
@@ -64,7 +65,15 @@ lists of files and more search results. On one task that used up the saving, on 
 **It may be the names and not the architecture.** Slices repeat the name of a feature in folder and file, so their paths are longer, and the agent pays for every path it is
 shown. An estimate after the fact says that this could account for the difference. It is an [open question](questions/Q-0006.md) with [an experiment of its own](iterations/I-0004.md), which is running.
 
-All numbers are in the [tables](analysis/results/pilot.md), the outcome of every forecast is in [the record of the run](iterations/I-0002.md#result). A series with [navigation tools](iterations/I-0003.md) is running too.
+All numbers are in the [tables](analysis/results/pilot.md), the outcome of every forecast is in [the record of the run](iterations/I-0002.md#result).
+
+**A tool that finds the right place helped more than either design.** In a second series the agent was told to call a tool before opening files. The project's own
+`stockroom read` prints only the methods on the path of one route and saved a large part of the tokens in both designs. CodeGraph, a general code index, saved requests but no tokens. Its answers were long, and
+the first one never showed the method to change.
+
+![Every session on the large services as a mark, without a tool, with stockroom read and with CodeGraph](analysis/tool-tokens.png)
+
+*The tasks name their route, which favors a command that starts from a route. Whether [the advice to look for the exact route](questions/Q-0007.md) would do without any tool is open.*
 
 ## Method
 
@@ -86,7 +95,7 @@ flowchart LR
 | Agent | One configuration of Claude Code with Claude Sonnet, [pinned settings](benchmark/pins/claude-code.env), no plugins, no memory |
 | Measure | All input and output tokens of a session, failed sessions included |
 | Comparison | Pairs of sessions of the same task and repetition, geometric means, bootstrap intervals |
-| Second series | The same large services with [navigation tools](iterations/I-0003.md): the project's own `stockroom read` and CodeGraph |
+| Second series | The same large services with [navigation tools](iterations/I-0003.md#result): the project's own `stockroom read` and CodeGraph |
 
 ## Limits
 
