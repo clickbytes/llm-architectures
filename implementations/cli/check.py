@@ -1,4 +1,7 @@
-"""Try the stockroom command on copies of the reflective service. Needs a published tool."""
+"""Try the stockroom command on copies of the services. Needs a published tool.
+
+The ModuleApps candidate is included only if STOCKROOM_RESTORE names a feed with its packages.
+"""
 
 import argparse
 import os
@@ -8,7 +11,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SERVICE = Path(__file__).resolve().parents[1] / "dotnet" / "reflective"
+SERVICES = Path(__file__).resolve().parents[1] / "dotnet"
+SERVICE = SERVICES / "reflective"
 TOOL = None
 
 
@@ -18,7 +22,11 @@ class CommandTests(unittest.TestCase):
         self.addCleanup(root.cleanup)
         self.work = Path(root.name) / "service"
         self.build = Path(root.name) / "build"
-        shutil.copytree(SERVICE, self.work, ignore=shutil.ignore_patterns("bin", "obj"))
+        self.copy(SERVICE)
+
+    def copy(self, service):
+        shutil.rmtree(self.work, ignore_errors=True)
+        shutil.copytree(service, self.work, ignore=shutil.ignore_patterns("bin", "obj"))
 
     def run_tool(self, *args, code=0):
         done = subprocess.run(["dotnet", str(TOOL), *args], cwd=self.work, capture_output=True, text=True,
@@ -68,6 +76,28 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(set(self.sources()) - {p.relative_to(SERVICE).as_posix() for p in SERVICE.rglob("*.cs")}, {"Features/Restock.cs"})
         self.assertEqual(self.run_tool("call", 'POST /stock/A12/restock/3 {"quantity":5}', 'POST /stock/A12/restock/3 {"quantity":"5"}',
                                        'POST /stock/A12/restock/x {"quantity":5}').split(), ["501", "400", "404"])
+
+    def test_route_source_is_complete_and_free_of_other_routes(self):
+        designs = ["layered", "vertical-slice", "modular-monolith", "reflective"]
+        if os.environ.get("STOCKROOM_RESTORE"):
+            designs.append("moduleapps")
+        for design in designs:
+            with self.subTest(design=design):
+                self.copy(SERVICES / design)
+                routes = [line for line in self.run_tool("trace").splitlines() if not line.startswith(" ")]
+                self.assertEqual(routes, ["GET /history", "POST /reservations", "POST /reservations/{id:long}/cancel",
+                                          "POST /reservations/{id:long}/dispatch", "GET /stock/{sku}"])
+                reserve = self.run_tool("read", "post /reservations")
+                for text in ("INSERT INTO reservations", "INSERT INTO history", "SqliteConnection Open()", "const string Availability",
+                             "record ReservationInput(", "int Quantity);", "record Created(", "IsNullOrWhiteSpace"):
+                    self.assertIn(text, reserve)
+                for text in ("UPDATE stock", "ORDER BY seq", "CREATE TABLE", "record Movement(", "record Balance("):
+                    self.assertNotIn(text, reserve)
+                source = "".join(path.read_text(encoding="utf-8") for path in self.work.rglob("*.cs")).splitlines()
+                printed = [line for line in reserve.splitlines() if not line.startswith("// ")]
+                self.assertLessEqual(set(printed), set(source))
+                self.assertIn("UPDATE stock", self.run_tool("read", "POST /reservations/{id:long}/dispatch"))
+        self.assertIn("Known: GET /history", self.run_tool("read", "GET /none", code=1))
 
 
 if __name__ == "__main__":

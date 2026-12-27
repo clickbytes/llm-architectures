@@ -1,6 +1,8 @@
 const string Help = """
     stockroom map [FEATURE]      features, their rules in order, routes and files
     stockroom show FEATURE       source of one feature
+    stockroom trace ['VERB PATH']   files and lines each route runs through
+    stockroom read 'VERB PATH'   source of the methods on that path
     stockroom check              compile and validate, print errors only
     stockroom create request NAME VERB PATH "TEXT" [FIELD:TYPE ...]
     stockroom create rule FEATURE NAME STATUS "TEXT" "CONDITION" [--first | --after RULE] [--for ROUTE]
@@ -14,6 +16,9 @@ try
         case ["map"]: Console.Write(project.Load().Describe()); break;
         case ["map", var name]: Console.Write(project.Load().Describe(name)); break;
         case ["show", var name]: Console.Write(project.Show(name)); break;
+        case ["trace"]: Console.Write(project.Trace().Describe(null)); break;
+        case ["trace", var route]: Console.Write(project.Trace().Describe(route)); break;
+        case ["read", var route]: Console.Write(project.Trace().Text(route)); break;
         case ["check"]: project.Load(); Console.WriteLine("ok"); break;
         case ["create", "request", var name, var verb, var path, var text, .. var fields]:
             Console.Write(project.CreateRequest(name, verb, path, text, fields)); break;

@@ -1,0 +1,208 @@
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+
+// Follows the calls of one HTTP route through the compiled service. It needs no
+// attributes, so it works on any design: routes come from the Map calls in the
+// instructions, places from the debug symbols, text from the source files.
+internal sealed class Trace
+{
+    private const BindingFlags All = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public
+        | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+    private static readonly Dictionary<short, OpCode> Codes = typeof(OpCodes).GetFields()
+        .Select(f => f.GetValue(null)).OfType<OpCode>().ToDictionary(c => c.Value);
+    private readonly Assembly assembly;
+    private readonly MetadataReader symbols;
+    private readonly string root;
+    private readonly Dictionary<string, string[]> sources = [];
+    private readonly Dictionary<string, FieldInfo> constants = [];
+
+    public List<(string Verb, string Path, List<MethodBase> Entry)> Routes { get; } = [];
+
+    public Trace(Assembly assembly, string pdb, string root)
+    {
+        (this.assembly, this.root) = (assembly, root);
+        symbols = MetadataReaderProvider.FromPortablePdbStream(new MemoryStream(File.ReadAllBytes(pdb))).GetMetadataReader();
+        // The compiler copies constants into their users, so only the value leads back.
+        foreach (var field in assembly.GetTypes().SelectMany(t => t.GetFields(All)))
+            if (field is { IsLiteral: true, IsPrivate: false } && field.GetRawConstantValue() is string { Length: > 0 } value)
+                constants.TryAdd(value, field);
+        foreach (var method in assembly.GetTypes().SelectMany(Members)) FindRoutes(method);
+        if (Routes.Count == 0) throw new Problem("no route found in the compiled service");
+        Routes.Sort((a, b) => string.CompareOrdinal($"{a.Path} {a.Verb}", $"{b.Path} {b.Verb}"));
+    }
+
+    private static IEnumerable<MethodBase> Members(Type type) => type.GetMethods(All).Cast<MethodBase>().Concat(type.GetConstructors(All));
+
+    private void FindRoutes(MethodBase method)
+    {
+        foreach (var attribute in method.GetCustomAttributes().Where(a => a.GetType().Name == "RouteAttribute" && a.GetType().Assembly == assembly))
+        {
+            dynamic route = attribute;
+            var rules = method.DeclaringType!.GetMethods(All)
+                .Select(m => (Method: m, Rule: m.GetCustomAttributes().FirstOrDefault(a => a.GetType().Name == "RuleAttribute")))
+                .Where(r => r.Rule is not null && ((dynamic)r.Rule).For is null or string)
+                .Where(r => ((dynamic)r.Rule!).For is not string only || only == method.Name).OrderBy(r => (int)((dynamic)r.Rule!).Line);
+            Routes.Add((route.Verb, route.Path, [.. rules.Select(r => (MethodBase)r.Method), method]));
+        }
+        string? path = null;
+        MethodBase? handler = null;
+        foreach (var (code, operand) in Instructions(method))
+            if (operand is string text) path = text;
+            else if (code == OpCodes.Ldftn && operand is MethodBase target) handler = target;
+            else if (operand is MethodBase { Name: "MapGet" or "MapPost" or "MapPut" or "MapPatch" or "MapDelete" } map && path is not null && handler is not null)
+            {
+                Routes.Add((map.Name[3..].ToUpperInvariant(), path, [handler]));
+                handler = null;
+            }
+    }
+
+    // Methods and constants of the service in the order a reader of the route meets them.
+    private List<MemberInfo> Follow(List<MethodBase> entry)
+    {
+        var found = new List<MemberInfo>();
+        entry.ForEach(Visit);
+        return found;
+
+        void Visit(MethodBase method)
+        {
+            if (found.Contains(method)) return;
+            found.Add(method);
+            foreach (var (code, operand) in Instructions(method))
+                if (operand is string text && constants.TryGetValue(text, out var constant))
+                {
+                    if (!found.Contains(constant)) found.Add(constant);
+                }
+                else if (operand is MethodBase { DeclaringType: { } type } called && type.Assembly == assembly)
+                {
+                    Visit(called is MethodInfo { IsGenericMethod: true } generic ? generic.GetGenericMethodDefinition() : called);
+                    if (code == OpCodes.Newobj) Handlers(type).ForEach(Visit);
+                }
+        }
+    }
+
+    // A message leads to the class that implements a generic interface for it, such as IHandler<Reserve, ...>.
+    private List<MethodBase> Handlers(Type message) => [.. assembly.GetTypes().Where(t => t.GetInterfaces().Any(i =>
+            i.IsGenericType && i.Namespace != "System" && i.GetGenericArguments()[0] == message))
+        .SelectMany(t => t.GetMethods(All)).Where(m => m.GetParameters().FirstOrDefault()?.ParameterType == message && m.IsVirtual)];
+
+    private IEnumerable<(OpCode Code, object? Operand)> Instructions(MethodBase method)
+    {
+        // The body of an async method lives in a generated type.
+        if (method.GetCustomAttribute<AsyncStateMachineAttribute>() is { } machine)
+            method = machine.StateMachineType.GetMethod("MoveNext", All)!;
+        if (method.GetMethodBody()?.GetILAsByteArray() is not { } il) yield break;
+        var types = method.DeclaringType!.IsGenericType ? method.DeclaringType.GetGenericArguments() : null;
+        var arguments = method.IsGenericMethod ? method.GetGenericArguments() : null;
+        for (var i = 0; i < il.Length;)
+        {
+            var code = Codes[il[i] == 0xFE ? unchecked((short)(0xFE00 | il[++i])) : il[i]];
+            i++;
+            object? operand = null;
+            switch (code.OperandType)
+            {
+                case OperandType.InlineString: operand = method.Module.ResolveString(BitConverter.ToInt32(il, i)); break;
+                case OperandType.InlineMethod:
+                    try { operand = method.Module.ResolveMethod(BitConverter.ToInt32(il, i), types, arguments); }
+                    catch (Exception e) when (e is IOException or TypeLoadException or MissingMemberException) { } // outside the service
+                    break;
+            }
+            i += code.OperandType switch
+            {
+                OperandType.InlineNone => 0,
+                OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
+                OperandType.InlineVar => 2,
+                OperandType.InlineI8 or OperandType.InlineR => 8,
+                OperandType.InlineSwitch => 4 + 4 * BitConverter.ToInt32(il, i),
+                _ => 4,
+            };
+            yield return (code, operand);
+        }
+    }
+
+    private string[] Source(string file) => sources.TryGetValue(file, out var lines) ? lines
+        : sources[file] = File.ReadAllText(Path.Combine(root, file)).ReplaceLineEndings("\n").Split('\n');
+
+    // File and one-based first and last line, or null for generated code.
+    private (string File, int First, int Last)? Place(MemberInfo member)
+    {
+        if (member is FieldInfo field)
+        {
+            foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories).Select(Relative).Where(f => !Regex.IsMatch(f, "^(bin|obj)/")))
+            {
+                var at = Array.FindIndex(Source(path), l => Regex.IsMatch(l, $@"\bconst\s+string\s+{field.Name}\b"));
+                if (at >= 0) return (path, at + 1, Array.FindIndex(Source(path), at, l => l.TrimEnd().EndsWith(';')) + 1);
+            }
+            return null;
+        }
+        var method = (MethodBase)member;
+        if (method.GetCustomAttribute<AsyncStateMachineAttribute>() is { } machine) method = machine.StateMachineType.GetMethod("MoveNext", All)!;
+        var debug = symbols.GetMethodDebugInformation(MetadataTokens.MethodDefinitionHandle(method.MetadataToken & 0xFFFFFF));
+        var points = debug.GetSequencePoints().Where(p => !p.IsHidden).ToList();
+        if (points.Count == 0) return null;
+        var file = Relative(symbols.GetString(symbols.GetDocument(points[0].Document).Name));
+        if (!File.Exists(Path.Combine(root, file))) return null;
+        var lines = Source(file);
+        var (first, last) = (points.Min(p => p.StartLine) - 1, points.Max(p => p.EndLine) - 1);
+        // Symbols start at the first statement. Go up to the declaration and down to its closing brace.
+        var type = member.DeclaringType!.Name.Split('`')[0];
+        var record = Regex.IsMatch(member.Name, "^(get_|set_|\\.ctor$)") ? Array.FindIndex(lines, l => Regex.IsMatch(l, $@"\brecord\s+(class\s+|struct\s+)?{type}{(member.DeclaringType.IsGenericType ? "<" : @"\b(?!<)")}")) : -1;
+        if (record >= 0)
+        {
+            for ((first, last) = (record, record); Depth(lines[first..(last + 1)]) > 0; last++) { }
+            return Annotated(first, last);
+        }
+        var name = member.Name.StartsWith('<') ? @"\.Map\w+\("
+            : member is ConstructorInfo ? $@"\b(class|struct)\s+{type}\b|\b{type}\s*\("
+            : Regex.IsMatch(member.Name, "^[gs]et_") ? $@"\b{member.Name[4..]}\b"
+            : $@"(?<=[\w>\]?)]\s+)(?<!\b(return|new|await)\s+){Regex.Escape(member.Name)}\s*(<[^>]*>)?\(";
+        while (first > 0 && !Regex.IsMatch(lines[first], name)) first--;
+        while (last + 1 < lines.Length && Indent(lines[last + 1]) > Indent(lines[first])) last++;
+        while (lines[last].Trim() == "") last--;
+        if (last + 1 < lines.Length && last > first && lines[last + 1].StartsWith(lines[first][..Indent(lines[first])] + "}")) last++;
+        return Annotated(first, last);
+
+        (string, int, int) Annotated(int from, int to)
+        {
+            while (from > 0 && Regex.IsMatch(lines[from - 1], @"^\s*(\[.*\]\s*$|//)")) from--;
+            return (file, from + 1, to + 1);
+        }
+    }
+
+    private static int Depth(string[] lines) => lines.Sum(l => l.Count(c => c == '(') - l.Count(c => c == ')'));
+
+    private static int Indent(string line) => line.Length - line.TrimStart().Length;
+
+    private string Relative(string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
+
+    // Overlapping places are merged. Files keep the order in which the route reaches them.
+    private List<(string File, int First, int Last, string Names)> Places(List<MethodBase> entry)
+    {
+        var places = new List<(string File, int First, int Last, string Names)>();
+        foreach (var member in Follow(entry))
+        {
+            if (Place(member) is not { } place) continue;
+            var name = member.Name.StartsWith('<') ? "" : member is ConstructorInfo || member.Name.StartsWith("get_") ? member.DeclaringType!.Name.Split('`')[0] : member.Name;
+            var same = places.FindIndex(p => p.File == place.File && p.First <= place.Last && place.First <= p.Last);
+            if (same < 0) places.Add((place.File, place.First, place.Last, name));
+            else places[same] = (place.File, Math.Min(places[same].First, place.First), Math.Max(places[same].Last, place.Last), places[same].Names);
+        }
+        return places;
+    }
+
+    private List<(string Verb, string Path, List<MethodBase> Entry)> Select(string? route)
+    {
+        var chosen = Routes.Where(r => route is null || $"{r.Verb} {r.Path}".Equals(route, StringComparison.OrdinalIgnoreCase)).ToList();
+        return chosen.Count > 0 ? chosen : throw new Problem($"no route {route}. Known: {string.Join(", ", Routes.Select(r => $"{r.Verb} {r.Path}"))}");
+    }
+
+    public string Describe(string? route) => string.Concat(Select(route).Select(r => $"{r.Verb} {r.Path}\n"
+        + string.Concat(Places(r.Entry).GroupBy(p => p.File).Select(file => $"  {file.Key}: {string.Join(", ", file.OrderBy(p => p.First)
+            .Select(p => $"{p.First}{(p.Last > p.First ? $"-{p.Last}" : "")} {p.Names}".TrimEnd()))}\n"))));
+
+    public string Text(string route) => string.Concat(Places([.. Select(route).SelectMany(r => r.Entry)]).GroupBy(p => p.File).Select(file =>
+        $"// {file.Key}\n" + string.Concat(file.OrderBy(p => p.First).Select(p => $"{string.Join('\n', Source(p.File)[(p.First - 1)..p.Last])}\n"))));
+}

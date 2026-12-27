@@ -1,8 +1,8 @@
 # The stockroom command
 
-Shows and extends a service built like [reflective](../dotnet/README.md). It compiles
-the service, loads the assembly and reads the attributes of its features by reflection,
-so its answers cannot lag behind the code. It is a candidate for the tooling series in
+Shows a service and extends one built like [reflective](../dotnet/README.md). It compiles
+the service, loads the assembly and inspects it by reflection, so its answers cannot
+lag behind the code. It is a candidate for the tooling series in
 [STUDY.md](../../STUDY.md#series-after-the-pilot) and plays no part in the pilot.
 
 ```console
@@ -22,10 +22,18 @@ $ stockroom call 'POST /reservations {"sku":"A12","quantity":51}' 'GET /history'
 |---|---|
 | `map [FEATURE]` | Features with their file, rules in the order they run, and routes. |
 | `show FEATURE` | Source of one feature. |
+| `trace ['VERB PATH']` | Files and lines that a route runs through, or those of every route. |
+| `read 'VERB PATH'` | Source of the methods, records and constants on that path. |
 | `check` | Compile and validate. Print errors only. |
 | `create request NAME VERB PATH "TEXT" [FIELD:TYPE ...]` | New feature with a typed input. It answers 501 until written. |
 | `create rule FEATURE NAME STATUS "TEXT" "CONDITION"` | New check before the routes of a feature. `--first` or `--after RULE` sets its place, `--for ROUTE` limits it. |
 | `call 'VERB PATH [HEADER:VALUE ...] [JSON]' ...` | Send requests to a service with a fresh database. `restart` keeps the data. |
+
+`trace` and `read` need no attributes and work on all designs here without changes to
+them. They find routes in the `Map` calls of the compiled service, follow its method
+calls and message handlers, and take places from its debug symbols. They miss calls
+chosen at run time, such as an interface from a container, and routes whose path is
+no literal. They show what runs, not what a new feature needs to add.
 
 `create` compiles the result and takes the change back if that fails. Run the command in
 the directory of `Stockroom.csproj`. `STOCKROOM_BUILD` moves its build output out of the

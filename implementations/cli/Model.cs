@@ -11,14 +11,18 @@ internal sealed class Model
 
     public List<Feature> Features { get; }
 
-    public Model(string dll, string root)
+    // Loads from memory, so that the next build can overwrite the file.
+    public static Assembly Load(string dll)
     {
-        this.root = root;
         var resolver = new AssemblyDependencyResolver(dll);
         var context = new AssemblyLoadContext("service");
         context.Resolving += (_, name) => resolver.ResolveAssemblyToPath(name) is { } path ? context.LoadFromAssemblyPath(path) : null;
-        // Load from memory, so that the next build can overwrite the file.
-        var assembly = context.LoadFromStream(new MemoryStream(File.ReadAllBytes(dll)));
+        return context.LoadFromStream(new MemoryStream(File.ReadAllBytes(dll)));
+    }
+
+    public Model(Assembly assembly, string root)
+    {
+        this.root = root;
         Features = [.. assembly.GetTypes().Select(Read).Where(f => f.Routes.Count > 0).OrderBy(f => f.Name)];
         if (Features.Count == 0) throw new Problem("no method in this project carries a [Route] attribute");
         foreach (var feature in Features)

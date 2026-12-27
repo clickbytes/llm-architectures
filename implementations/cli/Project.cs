@@ -14,7 +14,11 @@ internal sealed class Project(string root)
     private IEnumerable<string> Sources() => Directory.EnumerateFiles(root, "*.cs*", SearchOption.AllDirectories)
         .Where(f => !Path.GetRelativePath(root, f).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"));
 
-    public Model Load()
+    public Model Load() => new(Model.Load(Build()), root);
+
+    public Trace Trace() => new(Model.Load(Build()), Path.ChangeExtension(Dll, ".pdb"), root);
+
+    private string Build()
     {
         if (!File.Exists(Path.Combine(root, "Stockroom.csproj"))) throw new Problem("run stockroom in the directory of Stockroom.csproj");
         // Removed files leave no newer source, so the stamp also holds their names.
@@ -25,7 +29,7 @@ internal sealed class Project(string root)
             Compile();
             File.WriteAllText(saved, stamp);
         }
-        return new Model(Dll, root);
+        return Dll;
     }
 
     private void Compile()
