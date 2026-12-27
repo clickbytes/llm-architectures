@@ -18,12 +18,6 @@ internal static class ReservationService
 
     public static Reply Dispatch(long id) => Complete(id, "dispatch");
 
-    public static Reply History()
-    {
-        using var db = new DbSession();
-        return new Reply(200, HistoryRepository.List(db));
-    }
-
     private static Reply Complete(long id, string action)
     {
         using var db = new DbSession();
