@@ -38,6 +38,8 @@ class ReadingTests(unittest.TestCase):
         self.assertEqual((found["requests"], found["requests_before_edit"], found["files_read_whole"], found["doubts"]), (4, 2, ["Api.cs"], []))
         # The search printed half of Db.cs. Log.cs shares a line with Api.cs and was read too late.
         self.assertEqual(found["share_read"], {"Api.cs": 1, "Db.cs": .5, "Log.cs": 0})
+        # Of the five lines that belong to one file, Api.cs has two, and one of two in Db.cs was printed.
+        self.assertEqual(found["service_seen_before_edit"], .6)
         # Seven lines have a word: four were printed before the edit and two after it.
         self.assertEqual((found["service_printed_before_edit"], found["service_printed"]), (.57, .86))
 

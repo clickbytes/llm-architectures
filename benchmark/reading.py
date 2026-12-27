@@ -108,14 +108,17 @@ def describe(agent, events, sources, session=(), final=None):
     own = {name: set(lines(text)) for name, text in sources.items()}
     common = Counter(line for found in own.values() for line in found)
     size = sum(len(lines(text)) for text in sources.values())
-    shares = {}
+    shares, seen, lines_that_tell = {}, 0, 0
     for name, found in own.items():
         # A line that several files share does not tell which one was read.
         telling = {line for line in found if common[line] == 1} or found
-        shares[name] = round(len(telling.intersection(before)) / len(telling), 2) if telling else 0
+        met = len(telling.intersection(before))
+        seen, lines_that_tell = seen + met, lines_that_tell + len(telling)
+        shares[name] = round(met / len(telling), 2) if telling else 0
     # Repeats count again here: 2.0 means that as many source lines were printed as the service has twice.
     times = lambda found: round(sum(line in common for line in found) / size, 2) if size else 0
     return dict(requests=total, requests_before_edit=None if edit is None else edit - 1, doubts=doubts,
+                service_seen_before_edit=round(seen / lines_that_tell, 2) if lines_that_tell else 0,
                 service_printed_before_edit=times(before), service_printed=times([l for _, text in printed for l in lines(text)]),
                 files_read_whole=sorted(name for name, share in shares.items() if share >= .95), share_read=shares)
 
