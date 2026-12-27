@@ -12,7 +12,11 @@ python benchmark/baseline.py --port 5094
 The probe mutates the database. Discard it before each trial. To have the probe
 start and restart a published app against its own disposable database, run
 `python benchmark/baseline.py --port 5094 --app /path/to/Stockroom.dll` with a
-free loopback port. The [CI matrix](../../.github/workflows/stockroom.yml)
+free loopback port. Publish all four to `ROOT/<design>/app` and
+compare them on one shared request sequence with
+`python -B -m benchmark.equivalence --apps ROOT --port 5300`. It exits with 1 on a
+difference inside the HTTP contract and with 3 when a run gives no verdict.
+The [CI matrix](../../.github/workflows/stockroom.yml)
 publishes each candidate and uses this mode to test the HTTP contract and
 restart persistence. For ModuleApps, pack the
 [framework revision](https://github.com/ppotepa/ModuleApps/commit/a1f8b2d422f830d6a14cd0f97d76b912e9f41f88)
