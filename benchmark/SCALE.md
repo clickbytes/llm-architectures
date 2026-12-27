@@ -1,7 +1,7 @@
 # Can a 20% saving show up at this scale?
 
 Not through one reading of the source, if each request carries more than about
-4.7k tokens of fixed overhead. Fewer turns could do it. Overhead and turns are
+4.6k tokens of fixed overhead. Fewer turns could do it. Overhead and turns are
 unmeasured here, so this is a bound under assumptions, not a forecast.
 
 ## Source reads, equal turns
@@ -11,16 +11,16 @@ design reads the whole service or only its touched files:
 
 | Layers read / slices read | L1 | L2 | L mean | L bound, H = 5k / 10k |
 |---|---|---|---|---|
-| whole / whole | none | none | none | 1.2% / 0.7% |
+| whole / whole | none | none | none | 1.1% / 0.6% |
 | touched / touched | 313 | none | none | -1.2% / -0.6% |
-| whole / touched | 5,061 | 4,271 | 4,666 | 19.0% / 10.7% |
+| whole / touched | 5,037 | 4,247 | 4,642 | 18.9% / 10.6% |
 | touched / whole | none | none | none | -23.4% / -11.9% |
 
 More turns or history cannot exceed these bounds. In cl100k_base row three is
-4,985, 4,200 and 4,592. That row assumes slices make agents read less, which is
+4,957, 4,172 and 4,564. That row assumes slices make agents read less, which is
 untested. Reading everything k times raises limits at most k-fold.
 
-Touched files favor layers: 320 tokens over L1 and L2 against 444 in slices (313
+Touched files favor layers: 323 tokens over L1 and L2 against 444 in slices (316
 and 435 in cl100k_base). Slices win L1 and lose L2. This describes one reference
 patch per card, not what agents open.
 

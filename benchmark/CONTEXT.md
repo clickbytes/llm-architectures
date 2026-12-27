@@ -1,7 +1,7 @@
 # How much C# code changes for one feature?
 
 This exploratory measurement uses one matched reference implementation per
-task and architecture on commit `2aa12f1`, dated 2026-12-26. The [CSV](reference-context.csv)
+task and architecture on commit `d808a84`, dated 2026-12-27. The [CSV](reference-context.csv)
 contains 24 changes measured twice, once in each encoding. These are source
 sizes. Agent usage, completion quality, retries, cost and latency remain unknown.
 
@@ -9,8 +9,10 @@ Each task starts from the original service. Port the vertical-slice reference
 logic to the corresponding layers, module APIs or in-process messages. Retain
 the SQL and business rules while adapting registration, validation and routing.
 Changes to Python tests are excluded. Roslyn resolved all 24 variants and the
-[direct dependency screen](BOUNDARIES.md) found no violations. HTTP behavior
-and clean builds remain unverified. These patches share an author and logic.
+[direct dependency screen](BOUNDARIES.md) found no violations. All 24 compiled
+and passed the private acceptance check and the public probe on Windows. The
+first table, on `2aa12f1`, preceded the repairs of two services and clearer
+task cards. These patches share an author and logic.
 They do not estimate the minimum edit or the distribution of agent strategies.
 
 ## Reading the data
