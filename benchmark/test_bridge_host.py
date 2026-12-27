@@ -74,16 +74,14 @@ class MisbehavingClientTests(HostFixture):
         self.assertEqual(late.stat().st_size, size)
         self.assertEqual(controller.seal(folder / "workspace"), result["workspace_sha256"])
 
-    def test_session_file_outlives_the_container(self):
-        _, folder = self.run_mode("background", agent="codex")
-        session = reading.parse((folder / "state/sessions/rollout-synthetic.jsonl").read_text(encoding="utf-8"))
-        self.assertEqual(reading.steps("codex", [], session)[:2], (2, 1))
-
     def test_only_workspace_and_state_are_writable(self):
         result, folder = self.run_mode("escape", agent="codex")
         self.assertEqual(result["stop"], "submitted")
         attempts = (folder / "stderr.log").read_text().splitlines()
         self.assertEqual([line.split(":")[0] for line in attempts], [f"refused {path}" for path in PROTECTED])
+        # The session file of the client outlives its container.
+        session = reading.parse((folder / "state/sessions/rollout-synthetic.jsonl").read_text(encoding="utf-8"))
+        self.assertEqual(reading.describe("codex", [], {}, session)["requests_before_edit"], 0)
 
     def test_unsealable_workspace_is_never_graded(self):
         result, folder = self.run_mode("unsealable")

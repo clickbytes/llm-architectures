@@ -75,7 +75,8 @@ def remember(home):
             input_tokens=uncached + read + written, cached_input_tokens=read, cache_write_input_tokens=written,
             output_tokens=output, reasoning_output_tokens=0))))
         if number == 0:
-            lines.append(dict(type="event_msg", payload=dict(type="item_completed", item=dict(type="FileChange"))))
+            lines.append(dict(type="event_msg", payload=dict(type="item_completed", item=dict(
+                type="FileChange", status="completed", changes={"/workspace/Program.cs": {}}))))
     (folder / "rollout-synthetic.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
 
 
