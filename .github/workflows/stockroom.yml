@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        design: [layered, vertical-slice, modular-monolith, moduleapps]
+        design: [layered, vertical-slice, modular-monolith, moduleapps, reflective]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -40,3 +40,19 @@ jobs:
             --artifacts-path "$publish_dir/artifacts" \
             -p:RestoreAdditionalProjectSources="$RUNNER_TEMP/feed" -o "$publish_dir/app"
           python benchmark/baseline.py --port 5094 --app "$publish_dir/app/Stockroom.dll"
+
+  command:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Try the stockroom command on copies of the services
+        run: |
+          dotnet publish implementations/cli/stockroom.csproj -c Release \
+            --artifacts-path "$RUNNER_TEMP/artifacts" -o "$RUNNER_TEMP/stockroom"
+          python -B implementations/cli/check.py "$RUNNER_TEMP/stockroom/stockroom.dll"
