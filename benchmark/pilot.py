@@ -1,0 +1,378 @@
+"""Run and grade the sessions of the size comparison (D-0005) with Claude Code on this Windows host.
+
+    python -B -m benchmark.pilot plan  --root DIR --seed 7 --repetitions 4 > plan.json
+    python -B -m benchmark.pilot run   --root DIR --plan plan.json --jobs 3
+    python -B -m benchmark.pilot table --root DIR > sessions.csv
+
+`run` spends money or plan limits: it starts the real client under the login of this host. Each session gets a new
+directory with its own copy of one service. It may read and write there and run `stockroom-test`, nothing else.
+Finished sessions are skipped, so an interrupted series can go on. DIR must lie outside the checkout.
+"""
+
+import argparse
+import csv
+import difflib
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+from pathlib import Path
+
+from benchmark import clients, manifest, reading, tooling, usage
+
+ROOT = Path(__file__).resolve().parents[1]
+DESIGNS = ("layered", "vertical-slice")
+SIZES = ("small", "large")
+TASKS = ("L1", "L2")
+MODEL, EFFORT = "claude-sonnet-5-6", "medium"
+SECONDS, DOLLARS, TOTAL_DOLLARS = 1200, 3.0, 50.0
+INPUT = usage.CLAUDE_INPUT
+
+
+def plan(seed, repetitions, tasks=TASKS):
+    """Blocks of one task and repetition in random order, each with its four cells in random order."""
+    rng = random.Random(seed)
+    blocks = [(task, repetition) for task in tasks for repetition in range(1, repetitions + 1)]
+    rng.shuffle(blocks)
+    for task, repetition in blocks:
+        cells = [(design, size) for design in DESIGNS for size in SIZES]
+        rng.shuffle(cells)
+        for design, size in cells:
+            # The folder name says nothing about the cell, because the agent sees it.
+            name = sha256(f"{seed}-{task}-{repetition}-{design}-{size}".encode()).hexdigest()[:8]
+            yield dict(run=name, task=task, repetition=repetition, design=design, size=size)
+
+
+def sources(design, size, commit):
+    if size == "small":
+        return tooling.committed(commit, design)
+    from benchmark import growth
+    return growth.generate(design)
+
+
+def pins():
+    text = (ROOT / "benchmark/pins/claude-code.env").read_text(encoding="utf-8")
+    return dict(line.split("=", 1) for line in text.splitlines() if line and not line.startswith("#"))
+
+
+def install(root):
+    """Put stockroom-test and its helpers where the client finds them. Nothing there names the checkout."""
+    folder = root / "bin"
+    folder.mkdir(parents=True, exist_ok=True)
+    (root / "feed").mkdir(exist_ok=True)
+    shutil.copy(ROOT / "docker/stockroom_checks.py", folder / "stockroom_checks.py")
+    shutil.copy(ROOT / "benchmark/baseline.py", folder / "baseline.py")
+    shutil.copy(ROOT / "benchmark/pilot_test_command.py", folder / "command.py")
+    python = Path(sys.executable).as_posix()
+    (folder / "stockroom-test").write_text(f'#!/bin/sh\nexec "{python}" -B "{(folder / "command.py").as_posix()}"\n',
+                                           encoding="utf-8", newline="\n")
+    return folder
+
+
+def environment(root, folder):
+    """The host's variables without anything that belongs to another client session, plus the pins."""
+    kept = {key: value for key, value in os.environ.items()
+            if not key.upper().startswith(("CLAUDE", "ANTHROPIC", "RTK", "CODEGRAPH", "MSYS", "OPENAI", "PYTHONPATH"))}
+    scratch = folder / "tmp"
+    scratch.mkdir(exist_ok=True)
+    return kept | pins() | dict(PATH=str(root / "bin") + os.pathsep + os.environ["PATH"], TEMP=str(scratch), TMP=str(scratch),
+                                STOCKROOM_WORKSPACE=str(folder / "workspace"), STOCKROOM_FEED=str(root / "feed"),
+                                DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1", PYTHONDONTWRITEBYTECODE="1")
+
+
+def arguments():
+    """The preset of the study without the settings, hooks and plugins of the host's user.
+
+    The preset allows reading and writing without a path, which is safe only in a container. Here reading in the
+    working directory needs no rule, and everything not allowed is refused.
+    """
+    words = clients.arguments("claude-code", MODEL, EFFORT)
+    words[words.index("--allowedTools") + 1] = "Edit(./**),Bash(stockroom-test)"
+    return words + ["--setting-sources", "project", "--max-budget-usd", str(DOLLARS)]
+
+
+def stop_tree(process):
+    subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True)
+    process.wait()
+
+
+def sweep(folder):
+    """End services that a test left running out of this folder. Only programs started from there match."""
+    script = ("Get-Process Stockroom -ErrorAction SilentlyContinue | Where-Object { $_.Path -and "
+              f"$_.Path.StartsWith('{folder}', 'OrdinalIgnoreCase') }} | Stop-Process -Force -PassThru | ForEach-Object Id")
+    done = subprocess.run(["pwsh", "-NoProfile", "-Command", script], capture_output=True, text=True)
+    return len(done.stdout.split())
+
+
+def write(folder, files):
+    for name, text in files.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+
+
+def session(root, trial, files, prompt):
+    folder = root / "runs" / trial["run"]
+    if folder.exists():
+        shutil.rmtree(folder)
+    workspace = folder / "workspace"
+    write(workspace, files)
+    program = shutil.which("claude")
+    began = time.time()
+    with (folder / "events.jsonl").open("wb") as out, (folder / "stderr.txt").open("wb") as err:
+        process = subprocess.Popen([program, *arguments()], cwd=workspace, env=environment(root, folder),
+                                   stdin=subprocess.PIPE, stdout=out, stderr=err)
+        try:
+            process.communicate(prompt.encode("utf-8"), timeout=SECONDS)
+            stopped = None
+        except subprocess.TimeoutExpired:
+            stop_tree(process)
+            stopped = "time limit"
+    return dict(trial, exit=process.returncode, stopped=stopped, seconds=round(time.time() - began, 1), began=int(began),
+                left_running=sweep(folder), prompt_sha256=sha256(prompt.encode()).hexdigest(),
+                source_sha256=sha256(json.dumps(files, sort_keys=True).encode()).hexdigest())
+
+
+def local(event, workspace):
+    """The event with paths below the workspace written the way the Linux tools of this study expect."""
+    prefix = "|".join(re.escape(p) for p in {str(workspace), str(workspace).replace("\\", "/")})
+    rest = r"((?:[\\/][^\\/\s:*?\"<>|]+)*)"
+
+    def walk(value, key=None):
+        if isinstance(value, dict):
+            return {k: walk(v, k) for k, v in value.items()}
+        if isinstance(value, list):
+            return [walk(v, key) for v in value]
+        if not isinstance(value, str):
+            return value
+        absolute = key in ("file_path", "notebook_path", "path")
+        value = re.sub(f"(?:{prefix}){rest}", lambda m: ("/workspace" + m[1] if absolute else m[1][1:]).replace("\\", "/"),
+                       value, flags=re.I)
+        return re.sub(r"^[\w.-]+(?:\\[\w.-]+)+(?=[:-]\d|$)", lambda m: m[0].replace("\\", "/"), value, flags=re.M)
+
+    return walk(event)
+
+
+def calls(events):
+    """Every tool call with its request number, whether it worked and how long its result was."""
+    order, found = {}, {}
+    for event in events:
+        if event["type"] not in ("assistant", "user") or not isinstance(event["message"]["content"], list):
+            continue
+        if event["type"] == "assistant":
+            at = order.setdefault(event["message"]["id"], len(order) + 1)
+        for block in event["message"]["content"]:
+            if block.get("type") == "tool_use":
+                found[block["id"]] = dict(request=at, tool=block["name"], input=block["input"], worked=None, characters=0)
+            elif block.get("type") == "tool_result":
+                found[block["tool_use_id"]].update(worked=not block.get("is_error", False),
+                                                   characters=len(reading.flat(block.get("content"))))
+    return list(found.values())
+
+
+def outside(call):
+    """Whether a successful call named a place outside the workspace. Shell commands are judged by any absolute path."""
+    if not call["worked"]:
+        return False
+    given = call["input"]
+    if call["tool"] == "Bash":
+        command = given.get("command", "")
+        return bool(re.search(r"(?:^|[\s\"'=(])(?:/[a-z]/|[A-Za-z]:[\\/]|~|\.\./)", command)) or "$HOME" in command
+    place = given.get("file_path") or given.get("path") or given.get("notebook_path") or ""
+    if re.match(r"[A-Za-z]:|[\\/]{2}|~", place):
+        return True  # Paths below the workspace were rewritten before.
+    if place and reading.inside(place.replace("\\", "/")) is None and place.rstrip("/") not in ("/workspace", ".", "./"):
+        return True
+    return ".." in str(given.get("pattern", "")) and call["tool"] == "Glob"
+
+
+def contexts(events):
+    """Input tokens of every request in order, all three buckets together."""
+    seen = {}
+    for event in events:
+        if event["type"] == "assistant":
+            message = event["message"]
+            seen[message["id"]] = sum(message["usage"].get(name) or 0 for name in INPUT)
+    return list(seen.values())
+
+
+def measure(folder, files):
+    """Everything the event stream tells about one session."""
+    raw = usage.parse((folder / "events.jsonl").read_text(encoding="utf-8"), cut=True)
+    events = [local(event, folder / "workspace") for event in raw]
+    row = {}
+    try:
+        row.update(usage.normalize("claude-code", events), complete=True)
+    except ValueError as error:
+        final = next((e for e in reversed(events) if e["type"] == "result"), None)
+        row.update(complete=False, why=str(error))
+        if final and final.get("usage"):
+            used = final["usage"]
+            row.update(input_tokens=sum(used[n] for n in INPUT), cached_input_tokens=used[INPUT[1]],
+                       cache_write_input_tokens=used[INPUT[2]], output_tokens=used["output_tokens"])
+    final = next((e for e in reversed(events) if e["type"] == "result"), {})
+    row["dollars"] = final.get("total_cost_usd")
+    row["model"] = next((e.get("model") for e in events if e.get("subtype") == "init"), None)
+    row["client"] = next((e.get("claude_code_version") for e in events if e.get("subtype") == "init"), None)
+    row["tools"] = next((e.get("tools") for e in events if e.get("subtype") == "init"), None)
+    made = calls(events)
+    seen = reading.describe("claude-code", events, tooling.csharp(files), final=reading.project(folder / "workspace"))
+    before = seen["requests_before_edit"]
+    sizes = contexts(events)
+    row["requests"] = len(sizes)
+    row["requests_before_edit"] = before
+    # What the model received or wrote between its first request and the one that edits.
+    row["context_first"] = sizes[0] if sizes else None
+    row["context_at_edit"] = sizes[before] if before is not None and before < len(sizes) else None
+    row["context_last"] = sizes[-1] if sizes else None
+    early = [c for c in made if before is None or c["request"] <= before]
+    row["files_opened_before_edit"] = sorted({reading.inside(c["input"]["file_path"]) or "outside" for c in early
+                                              if c["tool"] == "Read" and c["worked"] and c["input"].get("file_path")})
+    row["searches_before_edit"] = sum(c["tool"] in ("Grep", "Glob") for c in early)
+    row["characters_before_edit"] = sum(c["characters"] for c in early)
+    row["service_seen_before_edit"] = seen["service_seen_before_edit"]
+    row["doubts"] = seen["doubts"]
+    row["outside"] = [c["input"] for c in made if outside(c)]
+    row["refused"] = sum(c["worked"] is False for c in made)
+    row["shell"] = [dict(c, command=c["command"][:200]) for c in usage.commands("claude-code", events)]
+    return row
+
+
+def changed(files, workspace):
+    """Changed files with added and removed lines, build output left aside."""
+    now = {p.relative_to(workspace).as_posix(): p.read_bytes().decode("utf-8", "replace").replace("\r\n", "\n")
+           for p in workspace.rglob("*") if p.is_file() and not {"bin", "obj", "__pycache__"} & set(p.relative_to(workspace).parts)}
+    rows = {}
+    for name in sorted(files.keys() | now.keys()):
+        old, new = files.get(name, ""), now.get(name, "")
+        if old != new:
+            marks = [line[0] for line in difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=0)
+                     if line[:1] in "+-" and line[:3] not in ("+++", "---")]
+            rows[name] = [marks.count("+"), marks.count("-")]
+    return rows
+
+
+def publish(workspace, out, root):
+    done = subprocess.run(["dotnet", "publish", str(workspace / "Stockroom.csproj"), "-c", "Release", "-m:4", "-nr:false",
+                           "--artifacts-path", str(out / "artifacts"), "-o", str(out / "app"), "-p:NuGetAudit=false",
+                           "-p:UseSharedCompilation=false", f"-p:RestoreSources={root / 'feed'}"],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          env=environment(root, out.parent))
+    (out / "publish.log").write_text(done.stdout + done.stderr, encoding="utf-8")
+    return done.returncode == 0
+
+
+PORTS = iter(range(5700, 9000, 10))
+LOCK = threading.Lock()
+
+
+def judge(module, words, out, name):
+    with LOCK:
+        port = next(PORTS)
+    done = subprocess.run([sys.executable, "-B", "-m", module, *words, "--port", str(port), "--app", str(out / "app/Stockroom.dll")],
+                          cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    (out / name).write_text(done.stdout + done.stderr, encoding="utf-8")
+    return done.returncode == 0
+
+
+def grade(folder, task, root):
+    """Build the submission away from the workspace and grade it twice."""
+    out = folder / "grade"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir()
+    clean = out / "source"
+    shutil.copytree(folder / "workspace", clean, ignore=shutil.ignore_patterns("bin", "obj", "tests", "__pycache__"))
+    result = dict(built=publish(clean, out, root))
+    if result["built"]:
+        result["acceptance"] = [judge("benchmark.private.acceptance", [task], out, f"acceptance-{n}.log") for n in (1, 2)]
+        result["regression"] = [judge("benchmark.baseline", [], out, f"regression-{n}.log") for n in (1, 2)]
+    result["accepted"] = bool(result["built"] and all(result["acceptance"]) and all(result["regression"]))
+    shutil.rmtree(out / "artifacts", ignore_errors=True)
+    shutil.rmtree(out / "app", ignore_errors=True)
+    shutil.rmtree(clean, ignore_errors=True)
+    return result
+
+
+def one(root, trial, files, prompt):
+    folder = root / "runs" / trial["run"]
+    target = folder / "result.json"
+    if target.exists():
+        return json.loads(target.read_text(encoding="utf-8"))
+    spent = sum(row.get("dollars") or DOLLARS for row in results(root))
+    if spent + DOLLARS > TOTAL_DOLLARS:
+        raise RuntimeError(f"the budget is used up at {spent:.2f} USD")
+    row = session(root, trial, files, prompt)
+    row.update(measure(folder, files))
+    row["changed"] = changed(files, folder / "workspace")
+    row.update(grade(folder, trial["task"], root))
+    shutil.rmtree(folder / "tmp", ignore_errors=True)
+    target.write_text(json.dumps(row, indent=1), encoding="utf-8")
+    return row
+
+
+def results(root):
+    return [json.loads(path.read_text(encoding="utf-8")) for path in sorted((root / "runs").glob("*/result.json"))]
+
+
+def brief(row):
+    return (f"{row['run']} {row['task']} r{row['repetition']} {row['design']:14} {row['size']:5} "
+            f"accepted={row['accepted']} tokens={(row.get('input_tokens') or 0) + (row.get('output_tokens') or 0)} "
+            f"requests={row['requests']} before_edit={row['requests_before_edit']} usd={row['dollars'] or 0:.3f} "
+            f"s={row['seconds']} outside={len(row['outside'])} doubts={len(row['doubts'])} stopped={row['stopped']}")
+
+
+COLUMNS = """run task repetition design size began seconds exit stopped complete accepted built input_tokens cached_input_tokens
+cache_write_input_tokens output_tokens requests requests_before_edit context_first context_at_edit context_last
+searches_before_edit characters_before_edit service_seen_before_edit refused dollars model client""".split()
+
+
+def table(rows, out):
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow([*COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "outside"])
+    for row in sorted(rows, key=lambda r: (r["task"], r["repetition"], r["size"], r["design"])):
+        code = {name: marks for name, marks in row["changed"].items() if name.endswith(".cs")}
+        writer.writerow([row.get(name) for name in COLUMNS] + [
+            len(row["files_opened_before_edit"]), len(code), sum(m[0] for m in code.values()), sum(m[1] for m in code.values()),
+            sum("stockroom-test" in c["command"] for c in row["shell"]), len(row["outside"])])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("action", choices=["plan", "run", "table"])
+    parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--plan", type=Path)
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--repetitions", type=int, default=4)
+    parser.add_argument("--tasks", nargs="+", default=list(TASKS), choices=[*TASKS, "CAL"])
+    parser.add_argument("--commit", default="HEAD", help="commit that supplies the small services")
+    parser.add_argument("--jobs", type=int, default=3)
+    parser.add_argument("--only", nargs="+", help="run only these sizes or designs")
+    args = parser.parse_args()
+    root = args.root.resolve()
+    if ROOT == root or ROOT in root.parents:
+        parser.error("--root must lie outside the checkout")
+    if args.action == "plan":
+        print(json.dumps(list(plan(args.seed, args.repetitions, args.tasks)), indent=1))
+    elif args.action == "table":
+        table(results(root), sys.stdout)
+    else:
+        trials = json.loads(args.plan.read_text(encoding="utf-8"))
+        if args.only:
+            trials = [t for t in trials if {t["size"], t["design"]} & set(args.only)]
+        install(root)
+        texts = manifest.prompts()
+        files = {(d, s): sources(d, s, args.commit) for d, s in {(t["design"], t["size"]) for t in trials}}
+        with ThreadPoolExecutor(args.jobs) as pool:
+            for row in pool.map(lambda t: one(root, t, files[t["design"], t["size"]], texts[t["task"]]), trials):
+                print(brief(row), flush=True)
+
+
+if __name__ == "__main__":
+    main()

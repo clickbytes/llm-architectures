@@ -1,0 +1,105 @@
+import io
+import tempfile
+import unittest
+from pathlib import Path, PureWindowsPath
+from unittest import mock
+
+from benchmark import pilot
+
+HOME = PureWindowsPath("F:/Build/x/runs/ab12/workspace")
+
+
+def said(request, *blocks, fresh=100):
+    return dict(type="assistant", parent_tool_use_id=None, message=dict(id=f"m{request}", content=list(blocks), usage=dict(
+        input_tokens=fresh, cache_read_input_tokens=1000 * request, cache_creation_input_tokens=0, output_tokens=5)))
+
+
+def use(key, name, **given):
+    return dict(type="tool_use", id=key, name=name, input=given)
+
+
+def got(key, text, error=False):
+    return dict(type="user", message=dict(content=[dict(type="tool_result", tool_use_id=key, content=text, is_error=error)]))
+
+
+class PlanTests(unittest.TestCase):
+    def test_every_block_holds_its_four_cells_and_names_tell_nothing(self):
+        rows = list(pilot.plan(7, 3))
+        self.assertEqual(rows, list(pilot.plan(7, 3)))
+        self.assertEqual(len({r["run"] for r in rows}), 24)
+        for start in range(0, 24, 4):
+            block = rows[start:start + 4]
+            self.assertEqual(len({(r["task"], r["repetition"]) for r in block}), 1)
+            self.assertEqual(len({(r["design"], r["size"]) for r in block}), 4)
+        for row in rows:
+            self.assertRegex(row["run"], r"^[0-9a-f]{8}$")
+
+
+class PresetTests(unittest.TestCase):
+    def test_nothing_outside_the_workspace_is_allowed(self):
+        words = pilot.arguments()
+        self.assertEqual(words[words.index("--allowedTools") + 1], "Edit(./**),Bash(stockroom-test)")
+        self.assertEqual(words[words.index("--permission-mode") + 1], "dontAsk")
+        self.assertEqual(words[words.index("--setting-sources") + 1], "project")
+
+    def test_variables_of_another_session_and_keys_stay_out(self):
+        with tempfile.TemporaryDirectory() as scratch, mock.patch.dict(
+                "os.environ", {"CLAUDE_CODE_MESSAGING_TOKEN": "x", "ANTHROPIC_API_KEY": "x", "CLAUDECODE": "1"}):
+            made = pilot.environment(Path(scratch), Path(scratch))
+        self.assertFalse({"CLAUDE_CODE_MESSAGING_TOKEN", "ANTHROPIC_API_KEY", "CLAUDECODE"} & made.keys())
+        self.assertEqual(made["CLAUDE_CODE_DISABLE_CLAUDE_MDS"], "1")
+
+
+class EventTests(unittest.TestCase):
+    def test_windows_paths_become_paths_of_the_study(self):
+        event = pilot.local(got("a", f"{HOME}\\Data\\X.cs:12:  var a = \"\\n\";\nServices\\Y.cs-3-text"), HOME)
+        self.assertEqual(event["message"]["content"][0]["content"], "Data/X.cs:12:  var a = \"\\n\";\nServices/Y.cs-3-text")
+        event = pilot.local(said(1, use("a", "Read", file_path=f"{HOME}\\Data\\X.cs")), HOME)
+        self.assertEqual(event["message"]["content"][0]["input"]["file_path"], "/workspace/Data/X.cs")
+
+    def test_success_outside_the_workspace_is_noticed(self):
+        cases = {
+            "E:\\Git\\LLM-FRIENDLY\\README.md": True, "/e/Git/x": True, "~/x": True, "../other/X.cs": True,
+            "/workspace/../runs/x": True, "/workspace/Data/X.cs": False, "/workspace": False, "Data/X.cs": False}
+        for path, expected in cases.items():
+            for name, key in (("Read", "file_path"), ("Grep", "path")):
+                call = dict(tool=name, input={key: path}, worked=True)
+                self.assertEqual(pilot.outside(call), expected, path)
+                self.assertFalse(pilot.outside(call | dict(worked=False)))
+        for command, expected in {"cat /e/Git/x": True, "ls ../": True, "cat 'C:/x'": True, "echo $HOME": True, "ls ~": True,
+                                  "ls": False, "cat Data/X.cs | head -3": False, "stockroom-test": False}.items():
+            self.assertEqual(pilot.outside(dict(tool="Bash", input=dict(command=command), worked=True)), expected, command)
+
+    def test_context_and_calls_follow_requests(self):
+        events = [said(1, use("a", "Grep", pattern="x")), said(1, use("b", "Read", file_path="/workspace/A.cs")),
+                  got("a", "12345"), got("b", "no", error=True), said(2, use("c", "Edit", file_path="/workspace/A.cs"))]
+        self.assertEqual(pilot.contexts(events), [1100, 2100])
+        self.assertEqual([(c["request"], c["tool"], c["worked"], c["characters"]) for c in pilot.calls(events)],
+                         [(1, "Grep", True, 5), (1, "Read", False, 2), (2, "Edit", None, 0)])
+
+
+class RecordTests(unittest.TestCase):
+    def test_changes_ignore_build_output_and_line_endings(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            home = Path(scratch)
+            pilot.write(home, {"A.cs": "one\r\ntwo\r\n", "obj/x.cs": "x", "tests/test_a.py": "a\nb\n"})
+            self.assertEqual(pilot.changed({"A.cs": "one\ntwo\n"}, home), {"tests/test_a.py": [2, 0]})
+            self.assertEqual(pilot.changed({"A.cs": "one\nzwei\n", "B.cs": "x\n"}, home),
+                             {"A.cs": [1, 1], "B.cs": [0, 1], "tests/test_a.py": [2, 0]})
+
+    def test_budget_stops_before_a_session_could_pass_it(self):
+        with tempfile.TemporaryDirectory() as scratch, mock.patch.object(pilot, "results", return_value=[dict(dollars=47.5)]):
+            with self.assertRaisesRegex(RuntimeError, "budget"):
+                pilot.one(Path(scratch), dict(run="x"), {}, "")
+
+    def test_table_has_one_line_per_session(self):
+        row = dict.fromkeys(pilot.COLUMNS, 1) | dict(task="L1", size="small", design="layered", outside=[], files_opened_before_edit=[],
+                                                     changed={"A.cs": [3, 1], "tests/test_a.py": [9, 0]},
+                                                     shell=[dict(command="stockroom-test"), dict(command="ls")])
+        out = io.StringIO()
+        pilot.table([row], out)
+        self.assertTrue(out.getvalue().splitlines()[1].endswith("0,1,3,1,1,0"))
+
+
+if __name__ == "__main__":
+    unittest.main()
