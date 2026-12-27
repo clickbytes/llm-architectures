@@ -18,7 +18,9 @@ quantity, POST /reservations/{id}/cancel and POST /reservations/{id}/dispatch.
 Creation returns 201 with an id. Cancellation and dispatch return 204.
 Unknown stock returns 404, malformed input 400 and insufficient stock 409.
 Rejected operations leave inventory and history unchanged. Every test starts
-from an isolated database. Use the existing transaction and time conventions.
+from an isolated database. Use the existing transaction conventions. State
+survives a restart. Completing an unknown reservation returns 404 and an already
+completed one 409. Databases from earlier versions need no upgrade.
 
 ## L1 — History filter
 
@@ -42,17 +44,20 @@ After cancellation or dispatch remove that amount from reserved exactly once.
 
 Allow an optional JSON body with string reason on the cancellation endpoint.
 Trim surrounding whitespace. Accept 1 to 120 ASCII printable characters after
-trimming. Reject invalid supplied reasons with 400. Missing body or field
-remains valid. Add reason only to the matching cancellation history entry
-when supplied. Preserve it across restart.
+trimming, from space through tilde. Reject any other supplied value, including
+null, with 400. A missing body or field remains valid. Include reason only in the
+cancellation history entry that received one and omit the field from all others.
+Preserve it across restart.
 
 ## S1 — Safe retries
 
-Support an optional nonempty Idempotency-Key header on POST /reservations.
+Support an optional Idempotency-Key header on POST /reservations. Reject an
+empty value with 400.
 Keys are case-sensitive and global to the service. Replay the original 201
 body for the same key, SKU and quantity, including concurrent requests and
 retries after restart. Persist only successful keys. Return 409 on reuse
-with changed arguments. Record exactly one reservation and movement.
+with changed arguments, including concurrent requests. Record exactly one
+reservation and movement.
 Requests without a key retain their original semantics.
 
 ## S2 — Atomic batch
@@ -62,4 +67,5 @@ Require a nonempty array of unique SKUs with positive integer quantities.
 Reject malformed or duplicate entries with 400, unknown SKUs with 404 and
 insufficient stock with 409 in that priority order. Return 201 with an ids
 array in request order. Each line creates a normal reservation and movement.
-Commit all lines together or none. Concurrent requests must never oversell.
+Commit all lines together or none. Concurrent batch and single reservations
+must never oversell.
