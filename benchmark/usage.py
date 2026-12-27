@@ -1,11 +1,22 @@
-"""Extract reported token totals from one isolated CLI event stream."""
+"""Extract reported token totals from one isolated CLI event stream, and what is known of a stopped one."""
 
 import argparse
 import json
 import sys
+from datetime import datetime
+from pathlib import Path
 
 
 CLAUDE_INPUT = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+
+
+def count(usage, name):
+    if not isinstance(usage, dict):
+        raise ValueError("invalid usage record")
+    n = usage.get(name)
+    if type(n) is not int or n < 0:
+        raise ValueError(f"missing or invalid {name}")
+    return n
 
 
 def model_requests(agent, responses, usage):
@@ -29,14 +40,6 @@ def model_requests(agent, responses, usage):
 
 def normalize(agent, events):
     """Reconcile a successful stream only. Never total an interrupted prefix."""
-    def count(usage, name):
-        if not isinstance(usage, dict):
-            raise ValueError("invalid usage record")
-        n = usage.get(name)
-        if type(n) is not int or n < 0:
-            raise ValueError(f"missing or invalid {name}")
-        return n
-
     if agent not in ("codex", "claude-code"):
         raise ValueError(agent)
     last = None
@@ -129,10 +132,144 @@ def normalize(agent, events):
     return totals
 
 
-if __name__ == "__main__":
+def finished_codex_requests(events, session):
+    """Add up the session file, which gets one usage record after each finished request."""
+    threads = [event.get("thread_id") for event in events if event["type"] == "thread.started"]
+    owners = [line["payload"].get("id") for line in session if line["type"] == "session_meta"]
+    if len(owners) != 1 or threads != owners:
+        raise ValueError("expected the session file of this one thread")
+    names = dict(input_tokens="input_tokens", cached_input_tokens="cached_input_tokens",
+                 cache_write_input_tokens="cache_write_input_tokens", output_tokens="output_tokens",
+                 reasoning_tokens="reasoning_output_tokens")
+    known = dict.fromkeys(names, 0)
+    seen = set()
+    for line in session:
+        if line["type"] != "token_usage_record":
+            continue
+        record = line["payload"]
+        key = record.get("response_id")
+        if record.get("thread_id") != owners[0] or not isinstance(key, str) or not key.strip() or key in seen:
+            raise ValueError("foreign, repeated or unnamed usage record")
+        seen.add(key)
+        for name, field in names.items():
+            known[name] += count(record.get("usage"), field)
+    return known | dict(model_requests=len(seen)), "session-file"
+
+
+def announced_claude_requests(events):
+    """Add up the input that each response announced. Only a result states real output."""
+    inputs = {}
+    for event in events:
+        if event["type"] == "assistant":
+            message = event["message"]
+            key, buckets = message.get("id"), tuple(count(message.get("usage"), name) for name in CLAUDE_INPUT)
+            if not isinstance(key, str) or not key.strip() or inputs.setdefault(key, buckets) != buckets:
+                raise ValueError("unnamed or conflicting response")
+    seen = tuple(map(sum, zip(*inputs.values()))) or (0, 0, 0)
+    requests, output, source = len(inputs), None, "messages"
+    if events and events[-1]["type"] == "result":
+        # The result's usage ends with the last finished request. Its modelUsage also has the input of the open one.
+        end = events[-1]
+        output, source = count(end.get("usage"), "output_tokens"), "result"
+        models = end.get("modelUsage")
+        if not isinstance(models, dict) or len(models) != 1:
+            raise ValueError("expected exactly one Claude model")
+        model, = models.values()
+        billed = tuple(count(model, name) for name in
+                       ("inputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"))
+        finished = tuple(count(end["usage"], name) for name in CLAUDE_INPUT)
+        if any(total < part for parts in (seen, finished) for total, part in zip(billed, parts)):
+            raise ValueError("Claude model, result and message usage disagree")
+        requests += billed != seen
+        seen = billed
+    fresh, cached, written = seen
+    return dict(input_tokens=sum(seen), cached_input_tokens=cached, cache_write_input_tokens=written,
+                output_tokens=output, reasoning_tokens=None, model_requests=requests), source
+
+
+def stopped(agent, events, session=()):
+    """State the least that a stopped session used. Never a total.
+
+    No client log shows a request that had no answer yet. It may have been billed, so the
+    session stays incomplete even when every logged request finished.
+    """
+    events, session = list(events), list(session)
+    for line in (*events, *session):
+        if not isinstance(line, dict) or not isinstance(line.get("type"), str):
+            raise ValueError("invalid event")
+    if any(event.get("parent_tool_use_id") is not None for event in events):
+        raise ValueError("nested Claude event")
+    if any(event["type"] == "turn.completed" or (event["type"] == "result" and event.get("subtype") == "success"
+                                                 and event.get("is_error", False) is False) for event in events):
+        raise ValueError("the stream has a final bill, use normalize")
+    if agent == "codex":
+        known, source = finished_codex_requests(events, session)
+    elif agent == "claude-code":
+        known, source = announced_claude_requests(events)
+    else:
+        raise ValueError(agent)
+    return {"complete": False, "source": source, "at_least": known}
+
+
+def commands(agent, events, session=()):
+    """List shell commands with the seconds that the client waited, or None for one without a result."""
+    waits = []
+    if agent == "codex":
+        for line in session:
+            done = line["payload"]
+            item = done.get("item") or {}
+            if line["type"] == "event_msg" and item.get("type") == "CommandExecution":
+                # The item's own duration was up to 3 seconds short in recorded sessions.
+                took = done["completed_at_ms"] - done["started_at_ms"]
+                waits.append(dict(command=item["command"][-1], seconds=took / 1000))
+        running = {}
+        for event in events:
+            item = event.get("item") or {}
+            if item.get("type") == "command_execution":
+                running[item["id"]] = None if event["type"] == "item.completed" else item["command"]
+        return waits + [dict(command=command, seconds=None) for command in running.values() if command is not None]
+    calls = {}
+    for event in events:
+        content = event["message"]["content"] if event["type"] in ("assistant", "user") else ()
+        for block in content if isinstance(content, list) else ():
+            if block.get("type") == "tool_use" and block.get("name") == "Bash":
+                calls[block["id"]] = dict(command=block["input"].get("command"), seconds=None), moment(event)
+                waits.append(calls[block["id"]][0])
+            elif block.get("type") == "tool_result" and block["tool_use_id"] in calls:
+                wait, began = calls[block["tool_use_id"]]
+                wait["seconds"] = (moment(event) - began).total_seconds()
+    return waits
+
+
+def moment(event):
+    return datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00"))
+
+
+def parse(text, *, cut=False):
+    """Read JSON lines. With cut, drop a last line that a stopped client left unfinished."""
     from benchmark.run import unique_fields
 
+    *whole, rest = text.split("\n")
+    rows = [json.loads(line, object_pairs_hook=unique_fields) for line in whole if line.strip()]
+    try:
+        return rows + ([json.loads(rest, object_pairs_hook=unique_fields)] if rest.strip() else [])
+    except json.JSONDecodeError:
+        if not cut:
+            raise
+        return rows
+
+
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("agent", choices=["codex", "claude-code"])
+    parser.add_argument("report", nargs="?", choices=["total", "stopped", "commands"], default="total")
+    parser.add_argument("--session", type=Path, help="Codex session file, for a stopped session or commands")
     args = parser.parse_args()
-    print(json.dumps(normalize(args.agent, (json.loads(line, object_pairs_hook=unique_fields) for line in sys.stdin))))
+    events = parse(sys.stdin.read(), cut=args.report != "total")
+    session = parse(args.session.read_text(encoding="utf-8"), cut=True) if args.session else []
+    print(json.dumps(normalize(args.agent, events) if args.report == "total" else
+                     dict(stopped=stopped, commands=commands)[args.report](args.agent, events, session)))
+
+
+if __name__ == "__main__":
+    main()

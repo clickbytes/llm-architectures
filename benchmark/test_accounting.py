@@ -1,12 +1,15 @@
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from benchmark.billing import charge_usd
 from benchmark.replay import observation, replay
-from benchmark.score import classify, demo
-from benchmark.usage import normalize
+from benchmark.score import classify, demo, score
+from benchmark.usage import commands, normalize, parse, stopped
 
 
 class AccountingTests(unittest.TestCase):
@@ -199,3 +202,152 @@ class AccountingTests(unittest.TestCase):
                     dict(run_id="other"), dict(source="unknown"), dict(reasoning_tokens=21)):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 observation(self.trial, result, [self.event], ledger | bad)
+
+
+def claude_message(kind, second, *content, **fields):
+    return dict(type=kind, parent_tool_use_id=None, timestamp=f"2026-01-01T00:00:{second:06.3f}Z",
+                message=dict(content=list(content), **fields))
+
+
+def claude_response(number, second, *content):
+    usage = dict(input_tokens=number, cache_read_input_tokens=3 * number, cache_creation_input_tokens=5 * number)
+    return claude_message("assistant", second, *content, id=f"m{number}", usage=usage | dict(output_tokens=1))
+
+
+def bash(key, command):
+    return dict(type="tool_use", id=key, name="Bash", input=dict(command=command))
+
+
+class StoppedSessionTests(unittest.TestCase):
+    """The streams have the shape of real clients that were stopped while their third request was open."""
+
+    def setUp(self):
+        self.terminated = [
+            dict(type="system", subtype="init"),
+            claude_response(1, 1, bash("a", "stockroom-test")),
+            claude_message("user", 17.5, dict(type="tool_result", tool_use_id="a", content="x")),
+            claude_response(2, 18, bash("b", "stockroom-test")), claude_response(2, 18, dict(type="text", text="x")),
+            claude_message("user", 20, dict(type="tool_result", tool_use_id="b", content="x"))]
+        # The model's sum has the input that request 3 announced. The result's usage ends with request 2.
+        self.interrupted = self.terminated + [claude_message("user", 40, dict(type="text", text="x")), dict(
+            type="result", subtype="error_during_execution", is_error=True,
+            usage=dict(input_tokens=3, cache_read_input_tokens=9, cache_creation_input_tokens=15, output_tokens=21),
+            modelUsage=dict(m=dict(inputTokens=7, cacheReadInputTokens=21, cacheCreationInputTokens=35,
+                                   outputTokens=22)))]
+        self.codex = [dict(type="thread.started", thread_id="t"), dict(type="turn.started")]
+        for kind, status in (("item.started", "in_progress"), ("item.completed", "completed")):
+            self.codex.append(dict(type=kind, item=dict(
+                id="item_1", type="command_execution", command="bash -lc stockroom-test", status=status)))
+        self.session = [dict(type="session_meta", payload=dict(id="t"))]
+        for n in (1, 2):
+            self.session.append(dict(type="token_usage_record", payload=dict(
+                thread_id="t", response_id=f"r{n}", usage=dict(
+                    input_tokens=9 * n, cached_input_tokens=3 * n, cache_write_input_tokens=5 * n,
+                    output_tokens=7 * n, reasoning_output_tokens=2 * n))))
+        self.session.insert(2, dict(type="event_msg", payload=dict(
+            type="item_completed", started_at_ms=1000, completed_at_ms=17500,
+            item=dict(type="CommandExecution", command=["bash", "-lc", "stockroom-test"],
+                      duration=dict(secs=13, nanos=0)))))
+
+    def known(self, *numbers, source):
+        names = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens",
+                 "reasoning_tokens", "model_requests")
+        return dict(complete=False, source=source, at_least=dict(zip(names, numbers)))
+
+    def test_only_lower_bounds_are_stated(self):
+        self.assertEqual(stopped("codex", self.codex, self.session),
+                         self.known(27, 9, 15, 21, 6, 2, source="session-file"))
+        self.assertEqual(stopped("claude-code", self.interrupted),
+                         self.known(63, 21, 35, 21, None, 3, source="result"))
+        self.assertEqual(stopped("claude-code", self.terminated),
+                         self.known(27, 9, 15, None, None, 2, source="messages"))
+
+    def test_a_session_whose_logged_requests_all_finished_stays_incomplete(self):
+        end = self.interrupted[-1]
+        end["modelUsage"]["m"] = dict(inputTokens=3, cacheReadInputTokens=9, cacheCreationInputTokens=15,
+                                      outputTokens=21)
+        self.assertEqual(stopped("claude-code", self.interrupted),
+                         self.known(27, 9, 15, 21, None, 2, source="result"))
+
+    def test_nothing_finished(self):
+        self.assertEqual(stopped("codex", self.codex, self.session[:1]),
+                         self.known(0, 0, 0, 0, 0, 0, source="session-file"))
+        self.assertEqual(stopped("claude-code", self.terminated[:1]),
+                         self.known(0, 0, 0, None, None, 0, source="messages"))
+
+    def test_finished_streams_and_doubtful_records_are_refused(self):
+        bill = dict(type="turn.completed", usage=dict(input_tokens=1, cached_input_tokens=0, output_tokens=1))
+        record = self.session[1]
+        end = self.interrupted[-1]
+        other = dict(type="session_meta", payload=dict(id="sub"))
+        for name, agent, events, session in (
+                ("final Codex bill", "codex", self.codex + [bill], self.session),
+                ("no session file", "codex", self.codex, []),
+                ("session of another thread", "codex", self.codex, [other]),
+                ("two sessions", "codex", self.codex, self.session + [other]),
+                ("repeated record", "codex", self.codex, self.session + [record]),
+                ("foreign record", "codex", self.codex,
+                 self.session + [record | dict(payload=record["payload"] | dict(thread_id="s", response_id="r3"))]),
+                ("record without usage", "codex", self.codex,
+                 self.session + [record | dict(payload=dict(thread_id="t", response_id="r3"))]),
+                ("final Claude bill", "claude-code",
+                 self.terminated + [end | dict(subtype="success", is_error=False)], []),
+                ("two models", "claude-code",
+                 self.terminated + [end | dict(modelUsage=dict(end["modelUsage"], n=end["modelUsage"]["m"]))], []),
+                ("bill below the messages", "claude-code", [claude_response(9, 0)] + self.interrupted, []),
+                ("conflicting message", "claude-code", self.terminated + [claude_response(1, 9) | dict(
+                    message=claude_response(3, 9)["message"] | dict(id="m1"))], []),
+                ("subagent", "claude-code",
+                 self.terminated + [claude_response(3, 9) | dict(parent_tool_use_id="a")], []),
+                ("unknown client", "other", [], [])):
+            with self.subTest(name), self.assertRaises(ValueError):
+                stopped(agent, events, session)
+
+    def test_a_partial_reading_is_no_receipt_result_or_bill(self):
+        partial = stopped("codex", self.codex, self.session)
+        trial, result = dict(agent="codex", run_id="first"), dict(run_id="first", stop="timeout")
+        with self.assertRaises(ValueError):
+            observation(trial, result, self.codex, partial)
+        with self.assertRaises(ValueError):
+            observation(trial, result, self.codex, partial | dict(run_id="first"))
+        with self.assertRaises(ValueError):
+            classify(next(demo(42)) | dict(stop="timeout") | partial, 60, 1)
+        self.assertIsNone(charge_usd(partial, {}, currency="USD"))
+        self.assertIsNone(charge_usd(partial["at_least"], {}, currency="USD"))
+        # Even copied into the result, the bounds do not survive replay.
+        row = observation(trial, result | partial["at_least"], self.codex)
+        self.assertEqual({row[name] for name in partial["at_least"]}, {None})
+
+    def test_one_stopped_session_without_a_total_blocks_the_estimate(self):
+        rows = list(demo(42))
+        rows[0] |= dict(stop="timeout", wall_s=60) | dict.fromkeys(
+            ("input_tokens", "cached_input_tokens", "output_tokens", "model_requests", "model_requests_source"))
+        estimates = [cell["efficiency"]["all"]["tokens_per_success"] for cell in score(rows, 42, 60, 1)["cells"]]
+        self.assertEqual(estimates.count(None), 1)
+
+    def test_command_waits(self):
+        expected = [dict(command="stockroom-test", seconds=16.5)]
+        self.assertEqual(commands("codex", self.codex, self.session), expected)
+        self.assertEqual(commands("claude-code", self.terminated),
+                         expected + [dict(command="stockroom-test", seconds=2.0)])
+        self.assertEqual(commands("claude-code", self.terminated[:2]), [dict(command="stockroom-test", seconds=None)])
+        self.assertEqual(commands("codex", self.codex[:3], self.session[:2]),
+                         [dict(command="bash -lc stockroom-test", seconds=None)])
+
+    def test_command_line_reads_a_cut_last_line(self):
+        self.assertEqual(parse('{"type": "a"}\n\n{"type": "b"}'), [dict(type="a"), dict(type="b")])
+        self.assertEqual(parse('{"type": "a"}\n{"type": ', cut=True), [dict(type="a")])
+        for text, cut in (('{"type": "a"}\n{"type": ', False), ('{"type": \n{"type": "b"}\n', True)):
+            with self.subTest(text), self.assertRaises(ValueError):
+                parse(text, cut=cut)
+        with tempfile.TemporaryDirectory() as temporary:
+            session = Path(temporary, "session.jsonl")
+            session.write_text("\n".join(map(json.dumps, self.session)) + '\n{"type": "tok', encoding="utf-8")
+            run = subprocess.run([sys.executable, "-B", "-m", "benchmark.usage", "codex", "stopped",
+                                  "--session", str(session)], input="\n".join(map(json.dumps, self.codex)) + "\n",
+                                 cwd=Path(__file__).parents[1], capture_output=True, text=True, timeout=60, check=True)
+        self.assertEqual(json.loads(run.stdout), stopped("codex", self.codex, self.session))
+
+
+if __name__ == "__main__":
+    unittest.main()
