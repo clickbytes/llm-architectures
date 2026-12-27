@@ -12,12 +12,6 @@ Generated from the question records in `questions/`: where the thinking forks, w
 
 **What would close it.** Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison.
 
-## Q-0003 · Can services of this size reveal a 20% token saving?
-
-**Status:** proposed · **Needs:** data, author · [record](questions/Q-0003.md)
-
-**What would close it.** Measure the fixed overhead per request and the number of requests per session in E000. Compare them with the limits in the scale model. An overhead above 4.7k tokens per request rules out a 20% saving through one reading of the source on L1 and L2 together. A saving through fewer requests stays possible and needs its own observation.
-
 ## Q-0004 · Can project tooling that describes and scaffolds features cut the tokens per feature?
 
 **Status:** proposed · **Needs:** data · [record](questions/Q-0004.md)
@@ -37,4 +31,5 @@ Generated from the question records in `questions/`: where the thinking forks, w
 ## Settled
 
 - [Q-0001](questions/Q-0001.md) · What is the hypothesis, stated so that an observation could refute it? · answered by D-0002
+- [Q-0003](questions/Q-0003.md) · Can services of this size reveal a 20% token saving? · answered by I-0002, C-0002
 - [Q-0005](questions/Q-0005.md) · Does the saving of vertical slices over layers grow with the size of the code base? · answered by I-0002, C-0002

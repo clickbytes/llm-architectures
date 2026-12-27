@@ -132,7 +132,7 @@ No claim is derived yet.
 | active I-0001 | Q-0002 Can we measure changes reliably in isolated workspaces? |
 | active I-0003 | Q-0004 Can project tooling that describes and scaffolds features cut the tokens per feature? |
 | active I-0004 | Q-0006 Do long paths explain why slices do not save tokens in a large code base? |
-| author | Q-0003 Can services of this size reveal a 20% token saving?<br>T-0002 Calibrate trial limits and freeze the comparison before paid runs<br>T-0006 Choose client settings and service size before the pilot |
+| author | T-0002 Calibrate trial limits and freeze the comparison before paid runs<br>T-0006 Choose client settings and service size before the pilot |
 
 ### Recent versions
 
