@@ -7,7 +7,7 @@ Generated from the task records in `tasks/`. A task is made with `python researc
 ## Needs a decision
 
 - [T-0002](tasks/T-0002.md) · Calibrate trial limits and freeze the comparison before paid runs · needs author · raised in 0.1.0
-- [T-0003](tasks/T-0003.md) · Choose how to keep the four baselines fair before freezing them · needs author · raised in 0.1.0
+- [T-0006](tasks/T-0006.md) · Choose client settings and service size before the pilot · needs author · raised in 0.1.0
 
 ## Work the project can do unaided
 
@@ -23,4 +23,4 @@ Nothing.
 
 ## Closed
 
-2 done.
+3 done.

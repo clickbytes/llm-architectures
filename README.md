@@ -129,7 +129,7 @@ No claim is derived yet.
 | --- | --- |
 | data (the project can do these unaided) | Q-0004 Can project tooling that describes and scaffolds features cut the tokens per feature?<br>T-0005 Close the measurement gaps found before calibration |
 | active I-0001 | Q-0002 Can we measure changes reliably in isolated workspaces? |
-| author | Q-0003 Can services of this size reveal a 20% token saving?<br>T-0002 Calibrate trial limits and freeze the comparison before paid runs<br>T-0003 Choose how to keep the four baselines fair before freezing them |
+| author | Q-0003 Can services of this size reveal a 20% token saving?<br>T-0002 Calibrate trial limits and freeze the comparison before paid runs<br>T-0006 Choose client settings and service size before the pilot |
 
 ## Recent versions
 

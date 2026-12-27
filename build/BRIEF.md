@@ -39,7 +39,7 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 ## Blocked tasks and tasks needing outside input
 
 - [T-0002](../tasks/T-0002.md) · decide · needs author · Calibrate trial limits and freeze the comparison before paid runs
-- [T-0003](../tasks/T-0003.md) · decide · needs author · Choose how to keep the four baselines fair before freezing them
+- [T-0006](../tasks/T-0006.md) · decide · needs author · Choose client settings and service size before the pilot
 
 ## Latest released changes
 
