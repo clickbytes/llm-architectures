@@ -1,0 +1,159 @@
+"""Write every table of the size and tool series from their session files.
+
+    python -B -m benchmark.pilot_tables analysis/results > analysis/results/pilot.md
+
+The folder holds size-sessions.csv and size-steps.csv, and tool-sessions.csv and tool-steps.csv once that series has run.
+"""
+
+import argparse
+import csv
+import math
+import statistics
+import sys
+from pathlib import Path
+
+from benchmark import pilot_analysis as analysis, pilot_steps
+
+DESIGN = {analysis.LAYERS: "layers", analysis.SLICES: "slices"}
+ARMS = {"plain": "no tool", "stockroom": "`stockroom read`", "codegraph": "`codegraph explore`"}
+MEASURE = dict(tokens="All tokens", requests="Requests", read_before_edit="Tokens added before the first edit",
+               output_tokens="Output tokens", dollars="List price", seconds="Duration")
+RECEIVED = dict(list="File lists", search="Search results", read="Source", tool="Tool output", failed="Refusals and errors")
+
+
+def percent(found):
+    middle, low, high = (round(100 * value) + 0 for value in found)
+    return f"{middle}% ({low}% to {high}%)"
+
+
+def table(head, rows):
+    yield ""
+    yield "| " + " | ".join(head) + " |"
+    yield "|" + "---|" * len(head)
+    for row in rows:
+        yield "| " + " | ".join(str(cell) for cell in row) + " |"
+    yield ""
+
+
+def changes(rows, first, second):
+    return table(["Measure", "Pairs", f"Saving of slices, {first}", f"Saving of slices, {second}", "Change in points"],
+                 [[MEASURE[row["measure"]], f"{row['pairs']} of {row['planned']}", *(percent(row["saving"][size]) for size in row["sizes"]),
+                   percent(row["change_points"]).replace("%", "")] for row in rows])
+
+
+def cells(rows, column, names):
+    return table(["Task", column, "Design", "Accepted", "Tokens", "Requests", "before the first edit", "Files opened before it",
+                  "Output tokens", "USD", "Seconds"],
+                 [[row["task"], names.get(row["size"], row["size"]), DESIGN[row["design"]], f"{row['accepted']} of {row['sessions']}",
+                   f"{row['tokens']:,.0f}", f"{row['requests']:.1f}", f"{row['requests_before_edit']:.1f}", f"{row['files_opened_before_edit']:.1f}",
+                   f"{row['output_tokens']:,.0f}", f"{row['dollars']:.3f}", f"{row['seconds']:.0f}"] for row in rows])
+
+
+def received(folder, prefix, column, key, names):
+    with (folder / f"{prefix}-steps.csv").open(encoding="utf-8") as steps, (folder / f"{prefix}-sessions.csv").open(encoding="utf-8") as sessions:
+        rows = list(pilot_steps.report(steps, sessions))
+    return table([column, "Design", "Input tokens", "first context sent again", "added context sent again", "share sent before the first edit",
+                  *(f"{name}, characters" for name in RECEIVED.values())],
+                 [[names.get(row[key], row[key]), DESIGN[row["design"]], f"{row['input']:,.0f}", f"{row['first_context_again']:,.0f}", f"{row['growth']:,.0f}",
+                   f"{100 * row['share_until_edit']:.0f}%", *(f"{row['characters_' + kind]:,.0f}" for kind in RECEIVED)] for row in rows])
+
+
+def growth(sessions):
+    """Tokens at the large size over tokens at the small one, geometric mean over tasks and repetitions."""
+    for design, name in DESIGN.items():
+        logs = [math.log(row["tokens"] / sessions[task, repetition, "small", design]["tokens"])
+                for (task, repetition, size, where), row in sessions.items() if size == "large" and where == design and task in analysis.LOCAL]
+        yield name, math.exp(statistics.fmean(logs))
+
+
+def size_series(folder, draws):
+    with (folder / "size-sessions.csv").open(encoding="utf-8") as lines:
+        rows = list(csv.DictReader(lines))
+    with (folder / "size-sessions.csv").open(encoding="utf-8") as lines:
+        sessions = analysis.load(lines)
+    found = analysis.report(sessions, draws)
+    main = found["main"]
+    yield "## Size series"
+    yield ""
+    yield (f"{len(rows)} sessions, {sum(float(row['dollars']) for row in rows):.2f} USD at list prices, "
+           f"{sum(row['accepted'] == 'True' for row in rows)} accepted. Local tasks L1 and L2. Intervals of 95%.")
+    yield from changes([main, *(row for row in found["measures"] if row)], "small", "large")
+    log, t = main["change_log"], main["change_log_t"]
+    yield f"Change of the log ratio, tokens: {log[0]:.3f}, bootstrap {log[1]:.3f} to {log[2]:.3f}, t interval {t[1]:.3f} to {t[2]:.3f}."
+    yield ""
+    yield f"By the rule: **{found['verdict']}**."
+    yield ""
+    yield "Tokens at the large size over the small one: " + ", ".join(f"{name} {factor:.2f}" for name, factor in growth(sessions)) + "."
+    yield ""
+    for design, name in DESIGN.items():
+        seen = [float(row["service_seen_before_edit"]) for row in rows
+                if row["size"] == "small" and row["design"] == design and row["task"] in analysis.LOCAL and row["service_seen_before_edit"]]
+        yield f"Median share of the small service read before the first edit, {name}: {100 * statistics.median(seen):.0f}% of {len(seen)} sessions."
+    yield ""
+    yield "Through the middle size, the grown inventory area alone:"
+    yield from table(["Measure", "Step", "Pairs", "Saving before", "Saving after", "Change in points"],
+                     [[MEASURE[row["measure"]], " to ".join(row["sizes"]), row["pairs"], *(percent(row["saving"][size]) for size in row["sizes"]),
+                       percent(row["change_points"]).replace("%", "")] for row in found["area"]])
+    yield "Cards K1, K2, S1 and S2, without a verdict:"
+    yield from changes(found["others"], "small", "large")
+    yield "Means per cell:"
+    yield from cells(found["cells"], "Size", {})
+    yield "What the input consists of, means over L1 and L2. The kinds count what reached the agent before its first edit:"
+    yield from received(folder, "size", "Size", "size", {})
+
+
+def tool_series(folder, draws):
+    with (folder / "tool-sessions.csv").open(encoding="utf-8") as lines:
+        rows = list(csv.DictReader(lines))
+    with (folder / "tool-sessions.csv").open(encoding="utf-8") as lines:
+        found = analysis.tool_report(analysis.load(lines, "arm"), draws)
+    yield "## Tool series, large services only"
+    yield ""
+    yield (f"{len(rows)} sessions, {sum(float(row['dollars']) for row in rows):.2f} USD at list prices, "
+           f"{sum(row['accepted'] == 'True' for row in rows)} accepted. Saving against sessions without a tool.")
+    yield from table(["Tool", "Measure", "Designs", "Pairs", "Saving of the tool"],
+                     [[ARMS[row["arm"]], MEASURE[row["measure"]], " and ".join(DESIGN[d] for d in row["designs"]), row["pairs"], percent(row["saving"])]
+                      for row in found["gains"] if row])
+    yield "Saving of slices over layers within each arm:"
+    yield from table(["Tool", "Pairs", "No tool", "With the tool", "Change in points"],
+                     [[ARMS[row["sizes"][1]], row["pairs"], *(percent(row["saving"][arm]) for arm in row["sizes"]),
+                       percent(row["change_points"]).replace("%", "")] for row in found["designs"]])
+    used = {}
+    for row in rows:
+        used.setdefault(row["arm"], []).append(int(row["tool_calls"]))
+    yield "Calls of the tool per session, median and range: " + ", ".join(
+        f"{ARMS[arm]} {statistics.median(n):.0f} ({min(n)} to {max(n)})" for arm, n in sorted(used.items()) if arm not in ("", "plain")) + "."
+    yield ""
+    yield "Means per cell:"
+    yield from cells(found["cells"], "Tool", ARMS)
+    yield "What the input consists of, means over L1 and L2:"
+    yield from received(folder, "tool", "Tool", "arm", ARMS)
+
+
+def document(folder, draws=10000):
+    yield "# Results of the size and tool series"
+    yield ""
+    yield "Written by `benchmark/pilot_tables.py`. Do not edit. The method is in [I-0002](../../iterations/I-0002.md) and [I-0003](../../iterations/I-0003.md)."
+    yield ""
+    yield from size_series(folder, draws)
+    if (folder / "tool-sessions.csv").exists():
+        yield from tool_series(folder, draws)
+
+
+def text(folder, draws=10000):
+    lines = [line for line in document(folder, draws)]
+    # One empty line between blocks, none at the end.
+    kept = [line for at, line in enumerate(lines) if line or (at and lines[at - 1])]
+    return "\n".join(kept).rstrip("\n") + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("folder", type=Path)
+    args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+    sys.stdout.write(text(args.folder))
+
+
+if __name__ == "__main__":
+    main()
