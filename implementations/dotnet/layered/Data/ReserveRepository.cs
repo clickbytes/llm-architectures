@@ -1,8 +1,7 @@
 internal static class ReserveRepository
 {
-    public static Reply Execute(Reserve request)
+    public static Reply Execute(string sku, int quantity)
     {
-        var (sku, quantity) = request.Input;
         using var db = Storage.Open();
         using var tx = db.BeginTransaction(deferred: false);
         using var check = db.Sql(Storage.Availability, tx, ("$sku", sku));

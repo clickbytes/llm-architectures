@@ -4,6 +4,6 @@ internal static class ReserveHandler
     {
         var (sku, quantity) = request.Input;
         if (string.IsNullOrWhiteSpace(sku) || quantity <= 0) return new Reply(400);
-        return ReserveRepository.Execute(request);
+        return ReserveRepository.Execute(sku, quantity);
     }
 }

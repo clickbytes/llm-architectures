@@ -1,6 +1,7 @@
 # C# implementation catalogue
 
-One directory per implementation in this repository. Candidates share the same SQLite schema, seed stock and contracts.
+One directory per implementation in this repository. Candidates share the same SQLite schema, seed stock and HTTP contract.
+ModuleApps wraps responses in a typed `Reply<T>` because its messaging layer serialises them. The others use one untyped `Reply`.
 Each is a standalone .NET 10 web project. Start in an empty writable working directory
 with a disposable database. Use the same public probe for each instance.
 

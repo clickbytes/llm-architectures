@@ -17,9 +17,9 @@ public sealed class GatewayModule : IAppModule
 }
 
 internal sealed class Gateway(
-    IClient<Lookup, Reply> clientLookup,
-    IClient<ListHistory, Reply> clientListHistory,
-    IClient<Reserve, Reply> clientReserve,
+    IClient<Lookup, Reply<Balance>> clientLookup,
+    IClient<ListHistory, Reply<List<Movement>>> clientListHistory,
+    IClient<Reserve, Reply<Created>> clientReserve,
     IClient<Complete, Reply> clientComplete) : IModuleEndpoints
 {
     public void Map(IEndpointRouteBuilder routes, IAvailability application)
