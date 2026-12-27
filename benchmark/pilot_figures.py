@@ -2,9 +2,11 @@
 
     python -B -m benchmark.pilot_figures sessions.csv analysis
     python -B -m benchmark.pilot_figures --tools tool-sessions.csv analysis
+    python -B -m benchmark.pilot_figures --reader analysis/results/size-reader.csv analysis
 """
 
 import argparse
+import csv
 import math
 from pathlib import Path
 
@@ -100,12 +102,49 @@ def savings_figure(report, target):
     pyplot.close(figure)
 
 
+def reader_figure(rows, target):
+    """Two panels of bars, means of L1 and L2: what following names opens and what a broad search returns."""
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import pyplot
+    names = {"small": "Small\n{} lines", "area": "Grown area\n{} lines", "large": "Large\n{} lines"}
+    figure, axes = pyplot.subplots(1, 2, figsize=(8, 3.8))
+    for panel, column, title in zip(axes, ("characters", "broad"), ("Files opened by following names from the route",
+                                                                    "Text returned by one broad search")):
+        for shift, design in ((-.19, analysis.LAYERS), (.19, analysis.SLICES)):
+            for place, size in enumerate(names):
+                values = [int(row[column]) / 1000 for row in rows if (row["size"], row["design"]) == (size, design)]
+                middle = sum(values) / len(values)
+                panel.bar(place + shift, middle, width=.35, color=COLORS[design], zorder=2,
+                          label=NAMES[design] if panel is axes[0] and not place else None)
+                panel.annotate(f"{middle:.1f}" if middle < 10 else f"{middle:.0f}", (place + shift, middle), xytext=(0, 4),
+                               textcoords="offset points", ha="center", fontsize=9, color=INK)
+        lines = {size: round(sum(int(row["lines"]) for row in rows if row["size"] == size)
+                             / sum(row["size"] == size for row in rows), -1 if size == "small" else -2) for size in names}
+        panel.set_xticks(range(len(names)), [label.format(f"{lines[size]:,.0f}") for size, label in names.items()])
+        panel.set_title(title, loc="left", fontsize=10, color=INK)
+        panel.grid(axis="y", color=GRID, linewidth=.8)
+        panel.set_axisbelow(True)
+        panel.margins(y=.12)
+        frame(panel)
+    axes[0].set_ylabel("Thousand characters", color=QUIET, fontsize=9)
+    figure.legend(loc="upper right", ncols=2, frameon=False, fontsize=9, labelcolor=INK)
+    figure.tight_layout(rect=(0, 0, 1, .93))
+    figure.savefig(target, dpi=200, facecolor="white", metadata={"Software": None})
+    pyplot.close(figure)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("sessions", type=Path)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--tools", action="store_true", help="the series with navigation tools")
+    parser.add_argument("--reader", action="store_true", help="the mechanical reader, without sessions")
     args = parser.parse_args()
+    if args.reader:
+        with args.sessions.open(encoding="utf-8") as lines:
+            reader_figure(list(csv.DictReader(lines)), args.folder / "size-reader.png")
+        return
     with args.sessions.open(encoding="utf-8") as lines:
         sessions = analysis.load(lines, "arm" if args.tools else "size")
     if args.tools:

@@ -1,0 +1,13 @@
+size,design,task,lines,files,opened,characters,found,broad
+small,layered,L1,194,12,6,4049,93,455
+small,layered,L2,194,12,9,6906,399,999
+small,vertical-slice,L1,159,7,3,2647,138,671
+small,vertical-slice,L2,159,7,3,3286,486,1472
+area,layered,L1,912,16,7,15896,1544,4068
+area,layered,L2,912,16,11,27553,1856,3389
+area,vertical-slice,L1,1062,47,3,2647,1996,5552
+area,vertical-slice,L2,1062,47,5,5529,2451,5446
+large,layered,L1,101396,1171,7,15896,1544,156488
+large,layered,L2,101396,1171,11,27553,1856,48637
+large,vertical-slice,L1,120584,4440,3,2647,1996,362965
+large,vertical-slice,L2,120584,4440,5,5529,2451,86289
