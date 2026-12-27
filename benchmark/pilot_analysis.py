@@ -216,7 +216,18 @@ def path_report(sessions, draws=10000):
     made["verdicts"] = [path_verdict(row) for row in made["main"][::3][:2]]
     made["measures"] = [contrast(sessions, m, SHORT, SLICES, draws=draws) for m in MEASURES[1:]]
     made["cells"] = list(cells(sessions))
+    # Added after the result was known: the first comparison without pairs in which a check ended on a time limit.
+    late = {(task, repetition, design) for (task, repetition, _, design), row in sessions.items() if row.get("checks_timed_out")}
+    made["calm"] = contrast({key: row for key, row in sessions.items()
+                             if not {(key[0], key[1], design) for design in (SHORT, SLICES)} & late}, "tokens", SHORT, SLICES, draws=draws)
     return rounded(made)
+
+
+def together(series, draws=10000):
+    """Plain slices over layers in all fresh sessions of the large service. Not planned, so it decides nothing."""
+    every = {(task, (at, repetition), "large", design): row for at, sessions in enumerate(series)
+             for (task, repetition, where, design), row in sessions.items() if where in ("large", "plain") and design in (LAYERS, SLICES)}
+    return rounded([contrast(every, "tokens", SLICES, LAYERS, tasks, draws) for tasks in (LOCAL, *((t,) for t in LOCAL))])
 
 
 def across_tasks(sessions, measure, keep):

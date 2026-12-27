@@ -18,7 +18,8 @@ a general index of symbols, and answers a question with source text. Forecast an
 ![All tokens of every session on the large services by tool and design. Lines and numbers are geometric means.](../analysis/tool-tokens.png)
 
 By the rule this supports a saving by `stockroom read` and speaks against a saving by CodeGraph that matters. Both forecasts held, 20% to 45% and -15% to 10%. All 96 solutions were accepted, three of them after a
-second grading because of a slow start. The saving does not come from the busy computer: without disturbed pairs it is 44% (36% to 50%).
+second grading because of a slow start. The saving does not come from the busy computer: without disturbed pairs it is 44% (36% to 50%). CodeGraph then stands at -18% (-35% to -3%) in 18 pairs.
+Its loss lies in layers, where its answers printed long service and repository files. In slices it made no clear difference. The rule judges both designs together, so this split is a hint for a later series and no result.
 
 ![Characters that reached the agent before its first edit, by tool and design, means over L1 and L2.](../analysis/tool-received.png)
 
@@ -45,9 +46,9 @@ Slices repeat the name of a feature in its folder and its file. A path of a feat
 
 ![All tokens of every session on the large services for layers, slices and slices with short paths. Lines and numbers are geometric means.](../analysis/path-tokens.png)
 
-By the rule short paths save tokens. The support is weak: without the pairs that a time limit disturbed the gain is 8% (-4% to 19%). Whether slices with short paths differ from layers stays undecided. The forecasts of 3% to 15% and -5% to 10% held.
+By the rule short paths save tokens. The support is weak: without the pairs that a time limit disturbed the gain is 8% (-3% to 18%). Whether slices with short paths differ from layers stays undecided. The forecasts of 3% to 15% and -5% to 10% held.
 File lists and search results before the first edit fell by 20% and not by the expected quarter.
 
 ![Characters that reached the agent before its first edit, means over L1 and L2.](../analysis/path-received.png)
 
-The last line of the table repeats the large cells of the size series with fresh sessions and finds the same average and the same loss on L2. All 88 pairs of the three series together, which was not planned, give -6% (-13% to 0%).
+The last line of the table repeats the large cells of the size series with fresh sessions and finds the same average and the same loss on L2. All 88 pairs of the three series together, which was not planned, give -6% (-13% to 0%), 4% on L1 and -18% on L2.

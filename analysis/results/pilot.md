@@ -203,6 +203,8 @@ What the input consists of, means over L1 and L2:
 
 By the rule, short over long paths: **supports that it saves tokens**. Short paths over layers: **inconclusive**.
 
+Without pairs in which a check of the agent ended on a time limit, short over long paths: 8% (-3% to 18%) in 22 pairs.
+
 Short over long paths in other measures:
 
 | Measure | Pairs | Saving |
@@ -231,3 +233,13 @@ What the input consists of, means over L1 and L2:
 | large | layers | 160,106 | 72,532 | 87,574 | 54% | 3,832 | 8,911 | 17,111 | 0 | 2,118 |
 | large | slices, short paths | 155,286 | 72,019 | 83,268 | 51% | 5,647 | 12,710 | 6,055 | 0 | 1,298 |
 | large | slices | 172,932 | 72,782 | 100,150 | 48% | 8,448 | 14,558 | 6,301 | 0 | 2,229 |
+
+## Slices over layers in the large service, the first three series together
+
+All sessions without a tool and with the usual paths, all tokens. This was not planned before the results.
+
+| Tasks | Pairs | Saving |
+|---|---|---|
+| L1 and L2 | 88 | -6% (-13% to 0%) |
+| L1 | 44 | 4% (-5% to 12%) |
+| L2 | 44 | -18% (-27% to -8%) |

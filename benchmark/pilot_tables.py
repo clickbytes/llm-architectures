@@ -191,12 +191,27 @@ def path_series(folder, draws):
                       for row in found["main"] if row])
     yield f"By the rule, short over long paths: **{found['verdicts'][0]}**. Short paths over layers: **{found['verdicts'][1]}**."
     yield ""
+    yield (f"Without pairs in which a check of the agent ended on a time limit, short over long paths: {percent(found['calm']['saving'])} "
+           f"in {found['calm']['pairs']} pairs.")
+    yield ""
     yield "Short over long paths in other measures:"
     yield from table(["Measure", "Pairs", "Saving"], [[MEASURE[row["measure"]], row["pairs"], percent(row["saving"])] for row in found["measures"] if row])
     yield "Means per cell:"
     yield from cells(found["cells"], "Size", {})
     yield "What the input consists of, means over L1 and L2:"
     yield from received(folder, "path", "Size", "size", {})
+
+
+def all_series(folder, draws):
+    series = []
+    for name, by in (("size", "size"), ("tool", "arm"), ("path", "size")):
+        with (folder / f"{name}-sessions.csv").open(encoding="utf-8") as lines:
+            series.append(analysis.load(lines, by))
+    yield "## Slices over layers in the large service, the first three series together"
+    yield ""
+    yield "All sessions without a tool and with the usual paths, all tokens. This was not planned before the results."
+    yield from table(["Tasks", "Pairs", "Saving"], [[" and ".join(row["tasks"]), row["pairs"], percent(row["saving"])]
+                                                    for row in analysis.together(series, draws)])
 
 
 KINDS = dict(limit="lower limit of a field", state="step from one more state", blocked="closed parent", maximum="at most three open",
@@ -248,6 +263,8 @@ def document(folder, draws=10000):
         yield from tool_series(folder, draws)
     if (folder / "path-sessions.csv").exists():
         yield from path_series(folder, draws)
+    if (folder / "path-sessions.csv").exists() and (folder / "tool-sessions.csv").exists():
+        yield from all_series(folder, draws)
     if (folder / "advice-sessions.csv").exists():
         yield from tool_series(folder, draws, "advice", "Advice")
     for prefix, words in VARIED.items():
