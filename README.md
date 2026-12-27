@@ -14,18 +14,20 @@ An agent pays for everything it reads, and pays again in every later request, be
 Layers spread one feature over an endpoint, a service and a repository. Slices keep it in one place.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph Layers
-    direction TB
+    direction LR
     E["Endpoints/Inventory.cs<br/>all routes of the area"] --> S["Services/HistoryService.cs<br/>all operations of the entity"] --> R["Data/HistoryRepository.cs<br/>all its queries"]
   end
   subgraph Slices
-    direction TB
-    H["Features/Inventory/ListHistory/<br/>ListHistoryHandler.cs<br/>route, logic and query of one feature"]
+    direction LR
+    H["Features/Inventory/ListHistory/ListHistoryHandler.cs<br/>route, logic and query of one feature"]
   end
 ```
 
 A small service can be read whole in one step, and then the design can hardly matter. So the question is about growth.
+
+The hypothesis of the project, which this first experiment tests only in part:
 
 For each fixed coding agent configuration, organizing Stockroom by vertical slices instead of technical layers reduces total tokens per accepted local feature by at least 20% without reducing functional success by more than five percentage points. Measure the same changes on frozen cores.
 
