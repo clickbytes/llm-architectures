@@ -1,5 +1,6 @@
-# Only the build recipe and shared test launcher belong in the image.
+# Only the build recipe and shared test command belong in the image.
 *
 !Dockerfile
 !dependencies.csproj
 !stockroom-test
+!stockroom_checks.py

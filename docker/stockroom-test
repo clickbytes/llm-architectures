@@ -33,8 +33,27 @@ PY
 
 out=$(mktemp -d /tmp/stockroom.XXXXXXXX)
 trap 'rm -rf -- "$out"' EXIT
+trap 'exit 143' HUP INT TERM
 mkdir -p "$out/feed"
-dotnet publish /workspace/Stockroom.csproj -c Release \
+if ! dotnet publish /workspace/Stockroom.csproj -c Release \
   --artifacts-path "$out/artifacts" -o "$out/app" \
-  -p:RestoreSources="$out/feed" -p:NuGetAudit=false -p:UseSharedCompilation=false
-python3 /opt/probe/baseline.py --port 5094 --app "$out/app/Stockroom.dll"
+  -p:RestoreSources="$out/feed" -p:NuGetAudit=false -p:UseSharedCompilation=false \
+  > "$out/publish.log" 2>&1; then
+  cat "$out/publish.log"
+  echo "Build: FAILED"
+  exit 1
+fi
+
+# Give every design the same way to start: ModuleApps also reads its manifest
+# from the current directory, which the other designs do not need.
+cat > "$out/stockroom" <<'SH'
+#!/bin/sh
+app=$(dirname "$0")/app
+if [ -e "$app/application.json" ] && [ ! -e application.json ]; then
+  cp "$app/application.json" .
+fi
+exec dotnet "$app/Stockroom.dll" "$@"
+SH
+chmod +x "$out/stockroom"
+python3 /usr/local/lib/stockroom_checks.py --workspace /workspace --probe /opt/probe/baseline.py \
+  --app "$out/app/Stockroom.dll" --service "$out/stockroom"
