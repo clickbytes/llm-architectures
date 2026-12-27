@@ -226,6 +226,10 @@ def session(root, trial, files, prompt):
     arm = trial.get("arm", "plain")
     variables = equip(root, folder, arm)
     began = time.time()
+    if trial.get("agent") == "opencode":
+        from benchmark import pilot_opencode
+        done = pilot_opencode.run(folder, workspace, prompt, variables, SECONDS, trial.get("choice"))
+        return ended(trial, folder, files, prompt, began, done["exit"], done["stopped"])
     with (folder / "events.jsonl").open("wb") as out, (folder / "stderr.txt").open("wb") as err:
         process = subprocess.Popen([program, *arguments(arm)], cwd=workspace, env=variables,
                                    stdin=subprocess.PIPE, stdout=out, stderr=err)
@@ -235,7 +239,11 @@ def session(root, trial, files, prompt):
         except subprocess.TimeoutExpired:
             stop_tree(process)
             stopped = "time limit"
-    return dict(trial, exit=process.returncode, stopped=stopped, seconds=round(time.time() - began, 1), began=int(began),
+    return ended(trial, folder, files, prompt, began, process.returncode, stopped)
+
+
+def ended(trial, folder, files, prompt, began, status, stopped):
+    return dict(trial, exit=status, stopped=stopped, seconds=round(time.time() - began, 1), began=int(began),
                 left_running=sweep(folder), prompt_sha256=sha256(prompt.encode()).hexdigest(),
                 source_sha256=sha256(json.dumps(files, sort_keys=True).encode()).hexdigest())
 
@@ -325,6 +333,22 @@ def contexts(events):
             message = event["message"]
             seen[message["id"]] = sum(message["usage"].get(name) or 0 for name in INPUT)
     return list(seen.values())
+
+
+def measure_second(folder, files):
+    """The same numbers for a session with OpenCode, as far as its events tell them."""
+    from benchmark import pilot_opencode
+    workspace = folder / "workspace"
+    row = pilot_opencode.measure(folder, workspace)
+    made = pilot_opencode.calls(pilot_opencode.parse((folder / "events.jsonl").read_text(encoding="utf-8")), workspace)
+    before = row["requests_before_edit"]
+    early = [c for c in made if before is None or c["request"] <= before]
+    row["model"] = row["model"].get("id") if isinstance(row["model"], dict) else row["model"]
+    row["files_opened_before_edit"] = sorted({reading.inside(c["input"]["file_path"]) or "outside" for c in early
+                                              if c["tool"] == "Read" and c["worked"] and c["input"].get("file_path")})
+    row["searches_before_edit"] = sum(c["tool"] in ("Grep", "Glob") for c in early)
+    row["characters_before_edit"] = sum(c["characters"] for c in early)
+    return row | dict(service_seen_before_edit=None, doubts=[], suspicious_tests=suspicious_tests(workspace))
 
 
 def measure(folder, files):
@@ -502,11 +526,16 @@ def one(root, trial, files, prompt, budget=TOTAL_DOLLARS):
     target = folder / "result.json"
     if target.exists():
         return json.loads(target.read_text(encoding="utf-8"))
-    spent = sum(row.get("dollars") or DOLLARS for row in results(root))
+    spent = sum(DOLLARS if row.get("dollars") is None else row["dollars"] for row in results(root))
     if spent + DOLLARS > budget:
         raise RuntimeError(f"the budget is used up at {spent:.2f} USD")
-    row = session(root, trial, files, prompt)
-    row.update(measure(folder, files))
+    for attempt in range(1, 4):
+        row = session(root, trial, files, prompt)
+        row.update((measure_second if trial.get("agent") == "opencode" else measure)(folder, files), attempts=attempt)
+        # Only a session that the service of the second agent ended itself is run again, whatever it had done.
+        if trial.get("agent") != "opencode" or row["complete"] or row["stopped"] or not row["errors"]:
+            break
+        time.sleep(60 * attempt)
     shutil.rmtree(folder / "workspace" / ".codegraph", ignore_errors=True)
     row["changed"] = changed(files, folder / "workspace")
     row.update(grade(folder, trial["task"], root, trial))
@@ -521,18 +550,29 @@ def told(prompt, trial):
     return f"{lines}\n{prompt}" if lines else prompt
 
 
-def reached_outside(folder):
+def reached_outside(folder, agent=None):
     """The calls outside the workspace, read again from the event stream with the present rule."""
+    if agent == "opencode":
+        from benchmark import pilot_opencode
+        return pilot_opencode.measure(folder, folder / "workspace")["outside"]
     raw = usage.parse((folder / "events.jsonl").read_text(encoding="utf-8"), cut=True)
     return [c["input"] for c in calls([local(e, folder / "workspace") for e in raw if e["type"] != "tool_progress"]) if outside(c)]
 
 
-def timed_out(folder):
+LATE = re.compile(r"TimeoutError|timed out|ConnectionRefused|did not start")
+
+
+def timed_out(folder, agent=None):
     """How many checks of the agent ended on a time limit, as happens to a slow start on a busy computer."""
+    if agent == "opencode":
+        from benchmark import pilot_opencode
+        states = [event["part"]["state"] for event in pilot_opencode.parse((folder / "events.jsonl").read_text(encoding="utf-8"))
+                  if event["type"] == "tool_use"]
+        return sum(bool(LATE.search(str(state.get("output") or state.get("error") or ""))) for state in states)
     raw = usage.parse((folder / "events.jsonl").read_text(encoding="utf-8"), cut=True)
     results = [block for event in raw if event["type"] == "user" and isinstance(event["message"]["content"], list)
                for block in event["message"]["content"] if block.get("type") == "tool_result"]
-    return sum(bool(re.search(r"TimeoutError|timed out|ConnectionRefused|did not start", reading.flat(block.get("content")))) for block in results)
+    return sum(bool(LATE.search(reading.flat(block.get("content")))) for block in results)
 
 
 def results(root):
@@ -575,6 +615,8 @@ def main():
     parser.add_argument("--seed", type=int)
     parser.add_argument("--commit", default="HEAD", help="commit that supplies the small services")
     parser.add_argument("--jobs", type=int, default=5)
+    parser.add_argument("--agent", choices=["opencode"], help="plan the varied tasks for this agent instead of Claude Code")
+    parser.add_argument("--repetitions", type=int, default=1, help="of the varied tasks")
     parser.add_argument("--budget", type=float, default=TOTAL_DOLLARS, help="USD at list prices for this folder")
     parser.add_argument("--port", type=int, default=20000, help="first of 12000 ports for grading, apart from other series")
     parser.add_argument("--only", nargs="+", help="run only these sizes or designs")
@@ -585,9 +627,12 @@ def main():
     global PORTS
     if args.action in ("plan", "tools", "paths", "advice", "varied", "calibration"):
         from benchmark import varied
-        print(json.dumps(list(dict(plan=plan, tools=tools, paths=paths, advice=advice, varied=varied.plan, calibration=calibration)[args.action](args.seed)), indent=1))
+        second = dict(agent=args.agent) if args.agent else {}
+        print(json.dumps(list(dict(plan=plan, tools=tools, paths=paths, advice=advice, varied=lambda seed: [
+            row | second for row in varied.plan(seed, args.repetitions)], calibration=calibration)[args.action](args.seed)), indent=1))
     elif args.action == "table":
-        table([dict(row, outside=reached_outside(root / "runs" / row["run"]), checks_timed_out=timed_out(root / "runs" / row["run"]))
+        table([dict(row, outside=reached_outside(root / "runs" / row["run"], row.get("agent")),
+                    checks_timed_out=timed_out(root / "runs" / row["run"], row.get("agent")))
                for row in results(root)], sys.stdout)
     elif args.action == "regrade":
         PORTS = iter(range(args.port, args.port + 12000, 5))
