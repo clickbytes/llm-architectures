@@ -8,6 +8,7 @@ Generated from the task records in `tasks/`. A task is made with `python researc
 
 - [T-0002](tasks/T-0002.md) · Calibrate trial limits and freeze the comparison before paid runs · needs author · raised in 0.1.0
 - [T-0006](tasks/T-0006.md) · Choose client settings and service size before the pilot · needs author · raised in 0.1.0
+- [T-0007](tasks/T-0007.md) · Decide how sessions with a second agent are paid for · needs author · raised in 0.1.0
 
 ## Work the project can do unaided
 

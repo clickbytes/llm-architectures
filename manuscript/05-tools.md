@@ -19,7 +19,7 @@ a general index of symbols, and answers a question with source text. Forecast an
 
 By the rule this supports a saving by `stockroom read` and speaks against a saving by CodeGraph that matters. Both forecasts held, 20% to 45% and -15% to 10%. All 96 solutions were accepted, three of them after a
 second grading because of a slow start. The saving does not come from the busy computer: without disturbed pairs it is 44% (36% to 50%). CodeGraph then stands at -18% (-35% to -3%) in 18 pairs.
-Its loss lies in layers, where its answers printed long service and repository files. In slices it made no clear difference. The rule judges both designs together, so this split is a hint for a later series and no result.
+Its loss lies in layers, where its first answer was about 19 thousand characters long and came mostly from other business areas. In slices it made no clear difference. The rule judges both designs together, so this split is a hint for a later series and no result.
 
 ![Characters that reached the agent before its first edit, by tool and design, means over L1 and L2.](../analysis/tool-received.png)
 

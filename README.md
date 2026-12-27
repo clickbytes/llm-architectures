@@ -149,7 +149,7 @@ No claim is derived yet.
 | active I-0001 | Q-0002 Can we measure changes reliably in isolated workspaces? |
 | active I-0005 | Q-0007 Is it the route reader that saves tokens, or already the advice to look for the exact route? |
 | active I-0006, I-0007 | Q-0008 Does the choice between layers and slices matter for varied tasks that name no route? |
-| author | T-0002 Calibrate trial limits and freeze the comparison before paid runs<br>T-0006 Choose client settings and service size before the pilot |
+| author | T-0002 Calibrate trial limits and freeze the comparison before paid runs<br>T-0006 Choose client settings and service size before the pilot<br>T-0007 Decide how sessions with a second agent are paid for |
 
 ### Recent versions
 

@@ -13,7 +13,7 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | Decisions | 4 in force, 1 superseded |
 | Iterations | 7: 1 planned, 3 running, 3 closed |
 | Sources | 14: 1 abstract, 13 extract |
-| Open tasks | 3, of which 2 are blocked or need outside input |
+| Open tasks | 4, of which 3 are blocked or need outside input |
 | Changes, by the way each cut | 6 against, 2 for, 5 neutral |
 
 ## What has been overturned
@@ -49,6 +49,7 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 
 - [T-0002](../tasks/T-0002.md) · decide · needs author · Calibrate trial limits and freeze the comparison before paid runs
 - [T-0006](../tasks/T-0006.md) · decide · needs author · Choose client settings and service size before the pilot
+- [T-0007](../tasks/T-0007.md) · decide · needs author · Decide how sessions with a second agent are paid for
 
 ## Latest released changes
 
