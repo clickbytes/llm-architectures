@@ -1,7 +1,7 @@
 # How much C# code changes for one feature?
 
 This exploratory measurement uses one matched reference implementation per
-task and architecture on commit `d808a84`, dated 2026-12-27. The [CSV](reference-context.csv)
+task and architecture on commit `4423e01`, dated 2026-12-27. The [CSV](reference-context.csv)
 contains 24 changes measured twice, once in each encoding. These are source
 sizes. Agent usage, completion quality, retries, cost and latency remain unknown.
 
@@ -12,7 +12,9 @@ Changes to Python tests are excluded. Roslyn resolved all 24 variants and the
 [direct dependency screen](BOUNDARIES.md) found no violations. All 24 compiled
 and passed the private acceptance check and the public probe on Windows. The
 first table, on `2aa12f1`, preceded the repairs of two services and clearer
-task cards. These patches share an author and logic.
+task cards. The layered repair raised the footprint of its own S1 patch from 4
+to 5 files and from 701 to 758 o200k_base tokens, which favors slices. S1 is not
+a local card. These patches share an author and logic.
 They do not estimate the minimum edit or the distribution of agent strategies.
 
 ## Reading the data
@@ -20,7 +22,8 @@ They do not estimate the minimum edit or the distribution of agent strategies.
 * `files` counts added or modified C# files per task. The same path can recur
   on different tasks. `edited_lines` counts additions plus deletions.
 * `baseline_tokens` covers the starting C# project once, counted file by file.
-  It repeats across tasks. `touched_before` and `touched_after` count only
+  It counts `.cs` files only and
+  repeats across tasks. `touched_before` and `touched_after` count only
   whole files changed by that patch. A new file has zero prior tokens.
 * `prompt_tokens` measures common instructions plus the assigned task.
   No system instructions, tool calls, wrappers, logs or cache effects enter
@@ -52,4 +55,5 @@ requires those private inputs and the original frozen E001 inventory at
 run `python -B -m benchmark.private.context_table "$VOCAB"` and compare
 `.researchgraph/static.csv` with the published CSV. Run
 `python -B -m benchmark.private.export_check | node benchmark/private/confirm.cjs "$VOCAB"`
-to check the counts independently.
+to check the counts independently. That script reads the length-prefixed copy of
+each vocabulary, not the official file.

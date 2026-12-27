@@ -18,7 +18,8 @@ design reads the whole service or only its touched files:
 
 More turns or history cannot exceed these bounds. In cl100k_base row three is
 4,957, 4,172 and 4,564. That row assumes slices make agents read less, which is
-untested. Reading everything k times raises limits at most k-fold.
+untested. If both designs read everything k times, limits rise at most k-fold.
+If layers read the service twice and slices read once, the L limit is 10,394.
 
 Touched files favor layers: 323 tokens over L1 and L2 against 444 in slices (316
 and 435 in cl100k_base). Slices win L1 and lose L2. This describes one reference
@@ -45,7 +46,9 @@ larger true saving. Two tasks cannot support task resampling.
 
 ## Assumptions
 
-Source is read once, after the first request, and never compacted. H includes
+Source is read once as whole files, after the first request, and never compacted.
+Partial reads could lift the L limit toward 5,752. Line numbers and tool wrappers
+around source are not counted. H includes
 the prompt. Ranges run from no other history to 300 output and 700 log tokens
 per turn. Simulated totals are lognormal with equal effects per card.
 
