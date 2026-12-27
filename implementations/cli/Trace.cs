@@ -204,14 +204,19 @@ internal sealed class Trace
 
     private List<(string Verb, string Path, List<MethodBase> Entry)> Select(string? route)
     {
-        var chosen = Routes.Where(r => route is null || $"{r.Verb} {r.Path}".Trim().Equals(route, StringComparison.OrdinalIgnoreCase)).ToList();
+        var chosen = Routes.Where(r => route is null || Plain($"{r.Verb} {r.Path}") == Plain(route)).ToList();
         return chosen.Count > 0 ? chosen : throw new Problem($"no route {route}. Known: {string.Join(", ", Routes.Select(r => $"{r.Verb} {r.Path}".Trim()))}");
     }
 
+    // Requirements often write {id} where the source has {id:long}.
+    private static string Plain(string route) => Regex.Replace(route.Trim(), @"\{(\w+)[^}]*\}", "{$1}").ToUpperInvariant();
+
     public string Describe(string? route) => string.Concat(Select(route).Select(r => $"{r.Verb} {r.Path}".Trim() + "\n"
         + string.Concat(Places(r.Entry).GroupBy(p => p.File).Select(file => $"  {file.Key}: {string.Join(", ", file.OrderBy(p => p.First)
-            .Select(p => $"{p.First}{(p.Last > p.First ? $"-{p.Last}" : "")} {p.Names}".TrimEnd()))}\n"))));
+            .Select(p => $"{Lines(p.First, p.Last)} {p.Names}".TrimEnd()))}\n"))));
+
+    private static string Lines(int first, int last) => last > first ? $"{first}-{last}" : $"{first}";
 
     public string Text(string route) => string.Concat(Places([.. Select(route).SelectMany(r => r.Entry)]).GroupBy(p => p.File).Select(file =>
-        $"// {file.Key}\n" + string.Concat(file.OrderBy(p => p.First).Select(p => $"{string.Join('\n', Source(p.File)[(p.First - 1)..p.Last])}\n"))));
+        $"// {file.Key} {string.Join(", ", file.OrderBy(p => p.First).Select(p => Lines(p.First, p.Last)))} of {Source(file.Key).Length - 1}\n" + string.Concat(file.OrderBy(p => p.First).Select(p => $"{string.Join('\n', Source(p.File)[(p.First - 1)..p.Last])}\n"))));
 }

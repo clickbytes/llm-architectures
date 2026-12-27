@@ -23,7 +23,7 @@ $ stockroom call 'POST /reservations {"sku":"A12","quantity":51}' 'GET /history'
 | `map [FEATURE]` | Features with their file, rules in the order they run, and routes. |
 | `show FEATURE` | Source of one feature. |
 | `trace ['VERB PATH']` | Files and lines that a route runs through, or those of every route. |
-| `read 'VERB PATH'` | Source of the methods, records and constants on that path. `startup` stands for the path from the entry point to schema and registration. |
+| `read 'VERB PATH'` | Source of the methods, records and constants on that path, with the line numbers it shows of each file. A route may omit types, as in `{id}`. `startup` stands for the path from the entry point to schema and registration. |
 | `check` | Compile and start the service, which rejects unusable rules and routes. Print errors only. |
 | `create request NAME VERB PATH "TEXT" [FIELD:TYPE ...]` | New feature with typed fields from the body, or from the query for GET and DELETE. It answers 501 until written. |
 | `create rule FEATURE NAME STATUS "TEXT" "CONDITION"` | New check before the routes of a feature. `--first` or `--after RULE` sets its place, `--for ROUTE` limits it. |

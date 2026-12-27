@@ -136,10 +136,13 @@ class CommandTests(unittest.TestCase):
                 source = "".join(path.read_text(encoding="utf-8") for path in self.work.rglob("*.cs")).splitlines()
                 printed = [line for line in reserve.splitlines() if not line.startswith("// ")]
                 self.assertLessEqual(set(printed), set(source))
+                self.assertRegex(reserve, r"(?m)^// Storage\.cs 5-10, 25-33, 35-39 of \d\d$")
                 startup = self.run_tool("read", "startup")
                 self.assertIn("CREATE TABLE", startup)
                 self.assertNotIn("INSERT INTO reservations", startup)
-                self.assertIn("UPDATE stock", self.run_tool("read", "POST /reservations/{id:long}/dispatch"))
+                dispatch = self.run_tool("read", "POST /reservations/{id:long}/dispatch")
+                self.assertIn("UPDATE stock", dispatch)
+                self.assertEqual(self.run_tool("read", "POST /reservations/{id}/dispatch"), dispatch)
         self.assertIn("Known: startup, GET /history", self.run_tool("read", "GET /none", code=1))
 
 
