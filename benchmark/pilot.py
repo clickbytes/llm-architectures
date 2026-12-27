@@ -36,8 +36,11 @@ OTHERS = ("K1", "K2", "S1", "S2")
 MODEL, EFFORT = "claude-sonnet-5-6", "medium"
 SECONDS, DOLLARS, TOTAL_DOLLARS = 1800, 3.0, 50.0
 INPUT = usage.CLAUDE_INPUT
-# What the agent is told about a tool, word for word as in the offline comparison, and the command it may then run.
-ARMS = dict(plain=("", ""), stockroom=(tooling.OWN_LINES, "Bash(stockroom read:*)"),
+# What the agent is told about a tool and the command it may then run. The line about `read startup` of the offline
+# comparison is left out, because that prints the whole schema, over 700 KB in a large service.
+ROUTE_LINES = ("Before opening files run stockroom read 'VERB PATH' with the route as the source writes it.\n"
+               "Treat the source it prints as read.\n")
+ARMS = dict(plain=("", ""), stockroom=(ROUTE_LINES, "Bash(stockroom read:*)"),
             codegraph=(tooling.TWO_LINES, "Bash(codegraph explore:*)"))
 
 
@@ -208,6 +211,9 @@ def local(event, workspace):
     shell = re.sub(r"^([A-Za-z]):", lambda m: "/" + m[1].lower(), slashes)
     prefix = "|".join(re.escape(p) for p in {str(workspace), slashes, shell})
     rest = r"((?:[\\/][^\\/\s:*?\"<>|]+)*)"
+    # The client saves long output of a tool in its own folder for this workspace and names the file to the agent.
+    saved = (r"[A-Za-z]:[\\/]+Users[\\/]+[^\\/]+[\\/]+\.claude[\\/]+projects[\\/]+" + re.sub(r"[^A-Za-z0-9]", "-", str(workspace))
+             + r"[\\/]+[\w-]+[\\/]+tool-results[\\/]+")
 
     def walk(value, key=None):
         if isinstance(value, dict):
@@ -216,6 +222,7 @@ def local(event, workspace):
             return [walk(v, key) for v in value]
         if not isinstance(value, str):
             return value
+        value = re.sub(saved, "/workspace/.results/", value, flags=re.I)
         absolute = key in ("file_path", "notebook_path", "path", "command")
         value = re.sub(f"(?:{prefix}){rest}", lambda m: ("/workspace" + m[1] if absolute else m[1][1:]).replace("\\", "/"),
                        value, flags=re.I)
@@ -246,6 +253,10 @@ ELSEWHERE = re.compile(r"(?:^|[\s\"'=(])(?:/(?:[A-Za-z]|etc|tmp|usr|home|mnt|pro
                        r"|(?:^|[\s\"'=(/])\.\.(?=[/\s\"';&|)]|$)")
 
 
+# The text that grep looks for is no place, as in grep -v '/bin/'.
+SOUGHT = re.compile(r"\b(?:grep|rg)(?:\s+-{1,2}[\w-]+(?:=\S+)?)*\s+(?:'[^']*'|\"[^\"]*\")")
+
+
 def suspicious_tests(workspace):
     """Lines of submitted tests that name a place elsewhere on the host. Tests run with the rights of this user."""
     pattern = re.compile(r"[\"'][A-Za-z]:[\\/]|[\"']/[a-z]/|\.\.[\\/]|LLM-FRIENDLY|expanduser|Path\.home|USERPROFILE")
@@ -261,6 +272,7 @@ def outside(call):
     if call["tool"] == "Bash":
         command = given.get("command", "")
         command = re.sub(r"/workspace(?=[/\s\"';&|)]|$)", ".", command).replace("/dev/null", "")
+        command = SOUGHT.sub(" ", command)
         return bool(ELSEWHERE.search(command)) or "$HOME" in command
     place = given.get("file_path") or given.get("path") or given.get("notebook_path") or ""
     if re.match(r"[A-Za-z]:|[\\/]{2}|~", place):
@@ -421,6 +433,12 @@ def told(prompt, trial):
     return f"{lines}\n{prompt}" if lines else prompt
 
 
+def reached_outside(folder):
+    """The calls outside the workspace, read again from the event stream with the present rule."""
+    raw = usage.parse((folder / "events.jsonl").read_text(encoding="utf-8"), cut=True)
+    return [c["input"] for c in calls([local(e, folder / "workspace") for e in raw if e["type"] != "tool_progress"]) if outside(c)]
+
+
 def results(root):
     return [json.loads(path.read_text(encoding="utf-8")) for path in sorted((root / "runs").glob("*/result.json"))]
 
@@ -460,6 +478,7 @@ def main():
     parser.add_argument("--seed", type=int)
     parser.add_argument("--commit", default="HEAD", help="commit that supplies the small services")
     parser.add_argument("--jobs", type=int, default=5)
+    parser.add_argument("--port", type=int, default=20000, help="first of 12000 ports for grading, apart from other series")
     parser.add_argument("--only", nargs="+", help="run only these sizes or designs")
     args = parser.parse_args()
     root = args.root.resolve()
@@ -468,13 +487,15 @@ def main():
     if args.action in ("plan", "tools", "calibration"):
         print(json.dumps(list(dict(plan=plan, tools=tools, calibration=calibration)[args.action](args.seed)), indent=1))
     elif args.action == "table":
-        table(results(root), sys.stdout)
+        table([dict(row, outside=reached_outside(root / "runs" / row["run"])) for row in results(root)], sys.stdout)
     else:
         trials = json.loads(args.plan.read_text(encoding="utf-8"))
         if args.only:
             trials = [t for t in trials if {t["size"], t["design"]} & set(args.only)]
         if any(t.get("arm") == "stockroom" for t in trials) and not args.stockroom:
             parser.error("the arm stockroom needs --stockroom")
+        global PORTS
+        PORTS = iter(range(args.port, args.port + 12000, 5))
         install(root, args.stockroom)
         texts = manifest.prompts()
         files = {(d, s): sources(d, s, args.commit) for d, s in {(t["design"], t["size"]) for t in trials}}

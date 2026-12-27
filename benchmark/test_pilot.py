@@ -96,7 +96,10 @@ class EventTests(unittest.TestCase):
         for command, expected in {"cat /e/Git/x": True, "ls ../": True, "cat 'C:/x'": True, "echo $HOME": True, "ls ~": True, "cd /workspace; ls": False,
                                   "ls ..": True, "cd .. && ls": True, "find / -name x": True, "cat /tmp/x": True, "cat /etc/hosts": True,
                                   "cd \"/workspace\" && ls -laR . | head 2>/dev/null": False, "cat /workspace/A.cs": False,
-                                  "cd /workspace/../x": True, "find . -path './Data/*' | head": False, "grep -rn '\"/history' .": False,
+                                  "cd /workspace/../x": True,
+                                  "ls -laR . | grep -v '/bin/\\|/obj/' | head -60; which stockroom-test": False,
+                                  "grep -v '/bin/' /etc/hosts": True, "grep -rn --include=*.cs \"/history\" /f/Build": True,
+                                  "find . -path './Data/*' | head": False, "grep -rn '\"/history' .": False,
                                   "ls": False, "cat Data/X.cs | head -3": False, "stockroom-test": False}.items():
             self.assertEqual(pilot.outside(dict(tool="Bash", input=dict(command=command), worked=True)), expected, command)
 
@@ -147,6 +150,13 @@ class RecordTests(unittest.TestCase):
         for design in pilot.DESIGNS:
             mapped = re.findall(r"^(\w+)\.Map\(app\);", pilot.sources(design, "area", None)["Program.cs"], re.M)
             self.assertEqual(mapped, ["Inventory"])
+
+    def test_saved_output_of_the_same_session_is_no_foreign_place(self):
+        home = Path("F:/Build/x/runs/ab12/workspace")
+        for slug, expected in (("F--Build-x-runs-ab12-workspace", False), ("F--Build-x-runs-ffff-workspace", True)):
+            path = f"C:\\Users\\someone\\.claude\\projects\\{slug}\\750d-81ca\\tool-results\\b6v.txt"
+            call = pilot.local(dict(tool="Read", worked=True, input=dict(file_path=path)), home)
+            self.assertEqual(pilot.outside(call), expected)
 
     def test_a_stopped_session_counts_with_what_it_announced(self):
         events = [said(1, use("a", "Read", file_path="A.cs")), got("a", "x"), dict(type="tool_progress", parent_tool_use_id="a"),
