@@ -9,6 +9,10 @@ inputs outside the workspace. Freeze prompt bytes before calibration.
 Implement the requested change in the supplied C# service. Follow its design,
 add Python standard library regression tests under tests/ in the workspace
 and run the public tests with the stockroom-test command.
+That command also runs unittest files named tests/test*.py. It sets STOCKROOM_URL to a
+running service whose fresh database all tests share, and STOCKROOM_APP to an
+executable that starts another one when given --urls=http://127.0.0.1:PORT in an
+empty working directory.
 Preserve unrelated behavior.
 Leave the patch in the workspace. Do not edit the evaluator or its inputs.
 
