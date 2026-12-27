@@ -4,15 +4,16 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
-internal sealed class Project(string root)
+internal sealed class Project(string root) : IDisposable
 {
+    private FileStream? turn;
     // STOCKROOM_BUILD moves the build output, STOCKROOM_RESTORE replaces the package sources.
     private readonly string build = Environment.GetEnvironmentVariable("STOCKROOM_BUILD")
         ?? Path.Combine(Path.GetTempPath(), "stockroom-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root)))[..12]);
     private string Dll => Path.Combine(build, "bin", "Stockroom", "release", "Stockroom.dll");
 
-    private IEnumerable<string> Sources() => Directory.EnumerateFiles(root, "*.cs*", SearchOption.AllDirectories)
-        .Where(f => !Path.GetRelativePath(root, f).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"));
+    private IEnumerable<string> Sources() => Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+        .Where(f => Path.GetExtension(f) is ".cs" or ".csproj" or ".props" or ".targets" or ".json" && !Path.GetRelativePath(root, f).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"));
 
     public Model Load() => new(Model.Load(Build()), root);
 
@@ -21,6 +22,7 @@ internal sealed class Project(string root)
     private string Build()
     {
         if (!File.Exists(Path.Combine(root, "Stockroom.csproj"))) throw new Problem("run stockroom in the directory of Stockroom.csproj");
+        Wait();
         // Removed files leave no newer source, so the stamp also holds their names.
         var stamp = string.Join('\n', Sources().Order().Select(f => $"{f} {File.GetLastWriteTimeUtc(f).Ticks}"));
         var saved = Path.Combine(build, "sources.txt");
@@ -30,6 +32,25 @@ internal sealed class Project(string root)
             File.WriteAllText(saved, stamp);
         }
         return Dll;
+    }
+
+    // Commands that share a build directory take turns, so none reads or overwrites the work of another.
+    private void Wait()
+    {
+        Directory.CreateDirectory(build);
+        for (var tries = 0; turn is null; tries++)
+            try { turn = new FileStream(Path.Combine(build, "turn"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException) when (tries < 600) { Thread.Sleep(100); }
+    }
+
+    public void Dispose() => turn?.Dispose();
+
+    // The service checks its own rules and routes when it starts.
+    public async Task Check()
+    {
+        Build();
+        await using var service = new Service(Dll, root);
+        await service.Start();
     }
 
     private void Compile()
@@ -53,7 +74,7 @@ internal sealed class Project(string root)
         return $"// {file}\n{File.ReadAllText(Path.Combine(root, file))}";
     }
 
-    public string CreateRequest(string name, string verb, string path, string text, string[] fields)
+    public async Task<string> CreateRequest(string name, string verb, string path, string text, string[] fields)
     {
         var file = Path.Combine(root, "Features", name + ".cs");
         Identifier(name);
@@ -62,7 +83,12 @@ internal sealed class Project(string root)
         verb = verb.ToUpperInvariant();
         var parameters = Regex.Matches(path, @"\{(\w+)(?::(\w+))?\}").Select(m => $"{(m.Groups[2].Success ? m.Groups[2].Value : "string")} {m.Groups[1].Value}").ToList();
         var code = new StringBuilder();
-        if (fields.Length > 0)
+        Wait();
+        if (verb is "GET" or "DELETE") // Such a request has no body, so fields come from the query.
+        {
+            parameters.AddRange(fields.Select(f => f.Split(':', 2)).Select(f => f.Length == 2 ? $"{f[1]} {f[0]}" : throw new Problem($"{f[0]}: write FIELD:TYPE")));
+        }
+        else if (fields.Length > 0)
         {
             var members = fields.Select(f => f.Split(':', 2)).Select(f => f.Length == 2 && f[0] != ""
                 ? (Name: char.ToUpperInvariant(f[0][0]) + f[0][1..], Type: f[1]) : throw new Problem($"{f[0]}: write FIELD:TYPE")).ToList();
@@ -87,10 +113,10 @@ internal sealed class Project(string root)
             """.ReplaceLineEndings("\n"));
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, code.ToString());
-        return Verified(name, file, null);
+        return await Verified(name, file, null);
     }
 
-    public string CreateRule(string featureName, string name, int status, string text, string condition, string[] options)
+    public async Task<string> CreateRule(string featureName, string name, int status, string text, string condition, string[] options)
     {
         Identifier(name);
         string? after = null, only = null;
@@ -107,25 +133,29 @@ internal sealed class Project(string root)
         var route = feature.Routes.Find(r => only is null || r.Method.Name == only) ?? throw new Problem($"{feature.Name} has no route {only}");
         if (feature.Rules.Select(r => r.Method).Concat(feature.Routes.Select(r => r.Method)).Any(m => m.Name == name))
             throw new Problem($"{feature.Name} already has {name}");
-        var next = first ? 0 : after is null ? feature.Rules.Count : feature.Rules.FindIndex(r => r.Method.Name == after) + 1;
-        if (after is not null && next == 0) throw new Problem($"{feature.Name} has no rule {after}");
-        var line = next < feature.Rules.Count ? feature.Rules[next].Line : feature.Routes[0].Line;
+        var previous = first ? null : after is null ? feature.Rules.LastOrDefault()
+            : feature.Rules.Find(r => r.Method.Name == after) ?? throw new Problem($"{feature.Name} has no rule {after}");
+        // Before the next rule or route in the file. A last rule is followed by the end of the class.
+        var places = feature.Rules.Select(r => r.Line).Concat(feature.Routes.Select(r => r.Line)).Where(l => l > (previous?.Line ?? 0)).ToList();
         var used = route.Method.GetParameters().Where(p => Regex.IsMatch(condition, $@"\b{p.Name}\b"))
             .Select(p => $"{Model.Name(p.ParameterType)} {p.Name}");
         var file = Path.Combine(root, feature.File);
+        var saved = File.ReadAllBytes(file);
         var before = File.ReadAllText(file);
         var ending = before.Contains("\r\n") ? "\r\n" : "\n";
         var lines = before.Split('\n').ToList();
-        var index = line - 1;
-        while (index > 0 && lines[index - 1].TrimStart().StartsWith("//")) index--;
+        var index = places.Count > 0 ? places.Min() - 1 : lines.FindIndex(previous!.Line, l => l.TrimEnd() == "}");
+        if (index < 0) throw new Problem($"{feature.File}: no place found after {previous!.Method.Name}");
+        while (index > 0 && Regex.IsMatch(lines[index - 1], @"^\s*(//|\[|/?\*)")) index--;
+        if (places.Count == 0) lines.Insert(index++, ending == "\n" ? "" : "\r");
         lines.InsertRange(index, new[]
         {
             $"    [Rule({status}, {Literal(text)}{(only is null ? "" : $", For = nameof({only})")})]",
             $"    static bool {name}({string.Join(", ", used)}) => {condition};",
             "",
-        }.Select(l => ending == "\n" ? l : l + "\r"));
-        File.WriteAllText(file, string.Join('\n', lines));
-        return Verified(feature.Name, file, before);
+        }.Take(places.Count == 0 ? 2 : 3).Select(l => ending == "\n" ? l : l + "\r"));
+        File.WriteAllText(file, string.Join('\n', lines), new UTF8Encoding(saved is [0xEF, 0xBB, 0xBF, ..]));
+        return await Verified(feature.Name, file, saved);
     }
 
     private static void Identifier(string name)
@@ -136,77 +166,28 @@ internal sealed class Project(string root)
     private static string Literal(string text) => $"\"{text.ReplaceLineEndings(" ").Replace("\\", "\\\\").Replace("\"", "\\\"")}\"";
 
     // A change that does not compile is taken back.
-    private string Verified(string feature, string file, string? before)
+    private async Task<string> Verified(string feature, string file, byte[]? before)
     {
         try
         {
+            await Check();
             return Load().Describe(feature);
         }
         catch (Problem problem)
         {
             if (before is null) File.Delete(file);
-            else File.WriteAllText(file, before);
+            else File.WriteAllBytes(file, before);
             throw new Problem($"{problem.Message}\nnothing changed");
         }
     }
 
     public async Task Call(string[] requests)
     {
-        Load();
-        var data = Directory.CreateTempSubdirectory("stockroom-call-");
-        Process? service = null;
-        try
-        {
-            var log = new StringBuilder();
-            var client = await Start();
-            foreach (var request in requests)
-            {
-                if (request == "restart")
-                {
-                    service!.Kill();
-                    service.WaitForExit();
-                    client = await Start();
-                    continue;
-                }
-                var parts = Regex.Match(request, @"^(\S+) (/\S*)((?: [\w-]+:\S*)*)(?: (.+))?$", RegexOptions.Singleline);
-                if (!parts.Success) throw new Problem($"{request}: write VERB PATH [HEADER:VALUE ...] [JSON]");
-                using var message = new HttpRequestMessage(new HttpMethod(parts.Groups[1].Value), parts.Groups[2].Value);
-                foreach (var header in parts.Groups[3].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(h => h.Split(':', 2)))
-                    message.Headers.TryAddWithoutValidation(header[0], header[1]);
-                if (parts.Groups[4].Success) message.Content = new StringContent(parts.Groups[4].Value, Encoding.UTF8, "application/json");
-                log.Clear();
-                using var reply = await client.SendAsync(message);
-                Console.WriteLine($"{(int)reply.StatusCode} {await reply.Content.ReadAsStringAsync()}".TrimEnd());
-                if ((int)reply.StatusCode == 500)
-                    Console.WriteLine(string.Join('\n', log.ToString().Split('\n').SkipWhile(l => !l.Contains("Exception")).Take(3)).Replace(root + Path.DirectorySeparatorChar, ""));
-            }
-
-            async Task<HttpClient> Start()
-            {
-                var start = new ProcessStartInfo("dotnet", [Dll, "--urls=http://127.0.0.1:0"])
-                { WorkingDirectory = data.FullName, RedirectStandardOutput = true, RedirectStandardError = true };
-                var ready = new TaskCompletionSource<Uri>();
-                service = Process.Start(start)!;
-                service.EnableRaisingEvents = true;
-                service.Exited += (_, _) => ready.TrySetException(new Problem($"the service stopped\n{log}"));
-                service.OutputDataReceived += Read;
-                service.ErrorDataReceived += Read;
-                service.BeginOutputReadLine();
-                service.BeginErrorReadLine();
-                return new HttpClient { BaseAddress = await ready.Task };
-
-                void Read(object _, DataReceivedEventArgs e)
-                {
-                    lock (log) log.AppendLine(e.Data);
-                    if (Regex.Match(e.Data ?? "", @"Now listening on: (\S+)") is { Success: true } match) ready.TrySetResult(new Uri(match.Groups[1].Value));
-                }
-            }
-        }
-        finally
-        {
-            if (service is { HasExited: false }) service.Kill();
-            service?.WaitForExit();
-            data.Delete(recursive: true);
-        }
+        Build();
+        await using var service = new Service(Dll, root);
+        await service.Start();
+        foreach (var request in requests)
+            if (request == "restart") await service.Start();
+            else Console.WriteLine(await service.Send(request));
     }
 }

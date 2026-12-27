@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SERVICES = Path(__file__).resolve().parents[1] / "dotnet"
@@ -28,9 +29,9 @@ class CommandTests(unittest.TestCase):
         shutil.rmtree(self.work, ignore_errors=True)
         shutil.copytree(service, self.work, ignore=shutil.ignore_patterns("bin", "obj"))
 
-    def run_tool(self, *args, code=0):
-        done = subprocess.run(["dotnet", str(TOOL), *args], cwd=self.work, capture_output=True, text=True,
-                              encoding="utf-8", env={**os.environ, "STOCKROOM_BUILD": str(self.build)})
+    def run_tool(self, *args, code=0, **environment):
+        done = subprocess.run(["dotnet", str(TOOL), *args], cwd=self.work, capture_output=True, text=True, timeout=120,
+                              encoding="utf-8", env={**os.environ, "STOCKROOM_BUILD": str(self.build), **environment})
         self.assertEqual(done.returncode, code, done.stdout + done.stderr)
         return done.stdout if code == 0 else done.stderr
 
@@ -66,10 +67,49 @@ class CommandTests(unittest.TestCase):
         for args in (("rule", "Reserve", "Bad", "400", "x", "input.Missing > 0"), ("rule", "Reserve", "Valid", "400", "x", "true"),
                      ("rule", "Reserve", "Bad", "200", "x", "true"), ("rule", "Reserve", "Bad", "400", "x", "true", "--after", "None"),
                      ("rule", "Nothing", "Bad", "400", "x", "true"), ("request", "Reserve", "POST", "/x", "x"),
-                     ("request", "New", "POST", "x", "x"), ("request", "New", "POST", "/x", "x", "units:number")):
+                     ("request", "New", "POST", "x", "x"), ("request", "New", "POST", "/x", "x", "units:number"),
+                     ("request", "New", "GET", "/history", "a second one"), ("request", "New", "POST", "/x/{id", "x")):
             with self.subTest(args=args):
                 self.run_tool("create", *args, code=1)
                 self.assertEqual(self.sources(), before)
+
+    def test_check_starts_the_service(self):
+        complete = self.work / "Features/Complete.cs"
+        source = complete.read_text(encoding="utf-8")
+        complete.write_text(source.replace('"The reservation is active"', '"The reservation is active", For = "Cancell"'), encoding="utf-8")
+        self.assertIn("rule guards no route of Complete", self.run_tool("check", code=1))
+        complete.write_text(source, encoding="utf-8")
+        self.assertEqual(self.run_tool("check"), "ok\n")
+        (self.work / "Directory.Build.props").write_text("<Project><broken></Project>", encoding="utf-8")
+        self.run_tool("check", code=1)
+
+    def test_simultaneous_changes_are_both_kept(self):
+        with ThreadPoolExecutor() as pool:
+            for text in pool.map(lambda name: self.run_tool("create", "rule", "Reserve", name, "400", "x", "true"), ("One", "Two")):
+                self.assertIn("409 Enough", text)
+        source = (self.work / "Features/Reserve.cs").read_text(encoding="utf-8")
+        self.assertIn("bool One(", source)
+        self.assertIn("bool Two(", source)
+
+    def test_rule_keeps_the_layout_around_it(self):
+        path = self.work / "Features/Ping.cs"
+        head = '\ufeffinternal static class Ping\r\n{\r\n    [Route("GET", "/ping", "x")]\r\n    static Reply Get() => new(200);\r\n\r\n'
+        first = '    [Rule(400, "first")]\r\n    static bool First() => true;\r\n'
+        second = '\r\n    /* why\r\n     * second */\r\n    [Obsolete]\r\n    [Rule(400, "second")]\r\n    static bool Second() => true;\r\n}\r\n'
+        path.write_bytes((head + first + second).encode())
+        self.run_tool("create", "rule", "Ping", "Bad", "400", "x", "missing", "--after", "First", code=1)
+        self.assertEqual(path.read_bytes(), (head + first + second).encode())
+        new = '\r\n    [Rule(400, "x")]\r\n    static bool {}() => true;\r\n'
+        self.run_tool("create", "rule", "Ping", "Middle", "400", "x", "true", "--after", "First")
+        self.assertEqual(path.read_bytes().decode(), head + first + new.format("Middle") + second)
+        self.run_tool("create", "rule", "Ping", "Last", "400", "x", "true")
+        self.assertEqual(path.read_bytes().decode(), head + first + new.format("Middle") + second[:-3] + new.format("Last") + "}\r\n")
+
+    def test_fields_of_a_request_without_body_come_from_the_query(self):
+        self.run_tool("create", "request", "Search", "GET", "/search", "Find units", "sku:string", "least:int")
+        self.assertEqual(self.run_tool("call", "GET /search?sku=A12&least=1", "GET /search?sku=A12&least=x", "GET /history",
+                                       'POST /reservations Content-Type:text/plain {"sku":"A12","quantity":1}',
+                                       Logging__LogLevel__Default="Warning").splitlines(), ["501", "400", "200 []", "415"])
 
     def test_new_request_binds_path_and_body(self):
         self.run_tool("create", "request", "Restock", "post", "/stock/{sku}/restock/{row:long}", "Add units", "quantity:int", "note:string?")
@@ -85,7 +125,7 @@ class CommandTests(unittest.TestCase):
             with self.subTest(design=design):
                 self.copy(SERVICES / design)
                 routes = [line for line in self.run_tool("trace").splitlines() if not line.startswith(" ")]
-                self.assertEqual(routes, ["GET /history", "POST /reservations", "POST /reservations/{id:long}/cancel",
+                self.assertEqual(routes, ["startup", "GET /history", "POST /reservations", "POST /reservations/{id:long}/cancel",
                                           "POST /reservations/{id:long}/dispatch", "GET /stock/{sku}"])
                 reserve = self.run_tool("read", "post /reservations")
                 for text in ("INSERT INTO reservations", "INSERT INTO history", "SqliteConnection Open()", "const string Availability",
@@ -96,8 +136,11 @@ class CommandTests(unittest.TestCase):
                 source = "".join(path.read_text(encoding="utf-8") for path in self.work.rglob("*.cs")).splitlines()
                 printed = [line for line in reserve.splitlines() if not line.startswith("// ")]
                 self.assertLessEqual(set(printed), set(source))
+                startup = self.run_tool("read", "startup")
+                self.assertIn("CREATE TABLE", startup)
+                self.assertNotIn("INSERT INTO reservations", startup)
                 self.assertIn("UPDATE stock", self.run_tool("read", "POST /reservations/{id:long}/dispatch"))
-        self.assertIn("Known: GET /history", self.run_tool("read", "GET /none", code=1))
+        self.assertIn("Known: startup, GET /history", self.run_tool("read", "GET /none", code=1))
 
 
 if __name__ == "__main__":

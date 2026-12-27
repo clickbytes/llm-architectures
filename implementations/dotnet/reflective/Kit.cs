@@ -65,15 +65,26 @@ internal static class Kit
 
     public static void Map(WebApplication app)
     {
+        var known = new HashSet<string>();
         foreach (var feature in typeof(Kit).Assembly.GetTypes())
-            foreach (var method in feature.GetMethods(Declared))
-                if (method.GetCustomAttribute<RouteAttribute>() is { } route)
-                {
-                    var rules = Rules(feature, method);
-                    var types = method.GetParameters().Select(p => p.ParameterType).Append(method.ReturnType);
-                    app.MapMethods(route.Path, [route.Verb], method.CreateDelegate(Expression.GetDelegateType([.. types])))
-                        .AddEndpointFilter((context, next) => Run(context, next, rules, route.Verb != "GET"));
-                }
+        {
+            var routes = feature.GetMethods(Declared).Where(m => m.IsDefined(typeof(RouteAttribute))).ToList();
+            foreach (var rule in feature.GetMethods(Declared).Select(m => m.GetCustomAttribute<RuleAttribute>()).OfType<RuleAttribute>())
+                if (!routes.Any(r => rule.For is null || rule.For == r.Name))
+                    throw new InvalidOperationException($"{rule.File}:{rule.Line}: rule guards no route of {feature.Name}");
+            foreach (var method in routes)
+            {
+                var route = method.GetCustomAttribute<RouteAttribute>()!;
+                if (!known.Add($"{route.Verb} {route.Path}".ToUpperInvariant()))
+                    throw new InvalidOperationException($"{route.File}:{route.Line}: a second {route.Verb} {route.Path}");
+                var rules = Rules(feature, method);
+                var types = method.GetParameters().Select(p => p.ParameterType).Append(method.ReturnType);
+                app.MapMethods(route.Path, [route.Verb], method.CreateDelegate(Expression.GetDelegateType([.. types])))
+                    .AddEndpointFilter((context, next) => Run(context, next, rules, route.Verb != "GET"));
+            }
+        }
+        // ASP.NET otherwise reports a handler that it cannot bind at the first request, for every route.
+        foreach (var source in ((IEndpointRouteBuilder)app).DataSources) _ = source.Endpoints;
     }
 
     private static async ValueTask<object?> Run(EndpointFilterInvocationContext context,
@@ -84,9 +95,14 @@ internal static class Kit
         var work = context.HttpContext.RequestServices.GetRequiredService<Work>();
         work.Writes = writes;
         foreach (var (status, holds) in rules)
-            if (!holds(context.Arguments)) return Results.StatusCode(status);
+            if (!holds(context.Arguments))
+            {
+                work.Dispose(); // Release the lock before the reply is sent.
+                return Results.StatusCode(status);
+            }
         var reply = (Reply)(await next(context))!;
         if (reply.Status < 400) work.Commit();
+        work.Dispose();
         return reply.Http();
     }
 

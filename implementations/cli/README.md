@@ -23,9 +23,9 @@ $ stockroom call 'POST /reservations {"sku":"A12","quantity":51}' 'GET /history'
 | `map [FEATURE]` | Features with their file, rules in the order they run, and routes. |
 | `show FEATURE` | Source of one feature. |
 | `trace ['VERB PATH']` | Files and lines that a route runs through, or those of every route. |
-| `read 'VERB PATH'` | Source of the methods, records and constants on that path. |
-| `check` | Compile and validate. Print errors only. |
-| `create request NAME VERB PATH "TEXT" [FIELD:TYPE ...]` | New feature with a typed input. It answers 501 until written. |
+| `read 'VERB PATH'` | Source of the methods, records and constants on that path. `startup` stands for the path from the entry point to schema and registration. |
+| `check` | Compile and start the service, which rejects unusable rules and routes. Print errors only. |
+| `create request NAME VERB PATH "TEXT" [FIELD:TYPE ...]` | New feature with typed fields from the body, or from the query for GET and DELETE. It answers 501 until written. |
 | `create rule FEATURE NAME STATUS "TEXT" "CONDITION"` | New check before the routes of a feature. `--first` or `--after RULE` sets its place, `--for ROUTE` limits it. |
 | `call 'VERB PATH [HEADER:VALUE ...] [JSON]' ...` | Send requests to a service with a fresh database. `restart` keeps the data. |
 
@@ -35,8 +35,8 @@ calls and message handlers, and take places from its debug symbols. They miss ca
 chosen at run time, such as an interface from a container, and routes whose path is
 no literal. They show what runs, not what a new feature needs to add.
 
-`create` compiles the result and takes the change back if that fails. Run the command in
-the directory of `Stockroom.csproj`. `STOCKROOM_BUILD` moves its build output out of the
+`create` runs `check` and takes the change back if that fails. Commands with the same build
+directory take turns. Run the command in the directory of `Stockroom.csproj`. `STOCKROOM_BUILD` moves its build output out of the
 system's temporary directory. `STOCKROOM_RESTORE` replaces the package sources.
 
 Publish the tool and run its tests against a copy of the service:

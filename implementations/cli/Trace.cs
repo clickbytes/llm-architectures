@@ -14,6 +14,7 @@ internal sealed class Trace
         | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
     private static readonly Dictionary<short, OpCode> Codes = typeof(OpCodes).GetFields()
         .Select(f => f.GetValue(null)).OfType<OpCode>().ToDictionary(c => c.Value);
+    private const string Startup = "startup"; // schema and registration, reached from the entry point
     private readonly Assembly assembly;
     private readonly MetadataReader symbols;
     private readonly string root;
@@ -32,6 +33,7 @@ internal sealed class Trace
                 constants.TryAdd(value, field);
         foreach (var method in assembly.GetTypes().SelectMany(Members)) FindRoutes(method);
         if (Routes.Count == 0) throw new Problem("no route found in the compiled service");
+        Routes.Add((Startup, "", [assembly.EntryPoint!]));
         Routes.Sort((a, b) => string.CompareOrdinal($"{a.Path} {a.Verb}", $"{b.Path} {b.Verb}"));
     }
 
@@ -63,6 +65,7 @@ internal sealed class Trace
     // Methods and constants of the service in the order a reader of the route meets them.
     private List<MemberInfo> Follow(List<MethodBase> entry)
     {
+        var startup = entry[0] == assembly.EntryPoint;
         var found = new List<MemberInfo>();
         entry.ForEach(Visit);
         return found;
@@ -70,6 +73,8 @@ internal sealed class Trace
         void Visit(MethodBase method)
         {
             if (found.Contains(method)) return;
+            // Startup names route handlers without running them.
+            if (startup && method.Name.StartsWith('<') && !method.Name.StartsWith("<Main>")) return;
             found.Add(method);
             foreach (var (code, operand) in Instructions(method))
                 if (operand is string text && constants.TryGetValue(text, out var constant))
@@ -81,6 +86,10 @@ internal sealed class Trace
                     Visit(called is MethodInfo { IsGenericMethod: true } generic ? generic.GetGenericMethodDefinition() : called);
                     if (code == OpCodes.Newobj) Handlers(type).ForEach(Visit);
                 }
+                else if (startup && operand is MethodInfo { IsGenericMethod: true } registration)
+                    foreach (var part in registration.GetGenericArguments().Where(t => t.Assembly == assembly && t.IsClass
+                        && !t.GetInterfaces().Any(i => i.IsGenericType))) // records and message handlers
+                        foreach (var hook in part.GetMethods(All).Where(m => m.IsVirtual && !m.IsSpecialName)) Visit(hook);
         }
     }
 
@@ -195,11 +204,11 @@ internal sealed class Trace
 
     private List<(string Verb, string Path, List<MethodBase> Entry)> Select(string? route)
     {
-        var chosen = Routes.Where(r => route is null || $"{r.Verb} {r.Path}".Equals(route, StringComparison.OrdinalIgnoreCase)).ToList();
-        return chosen.Count > 0 ? chosen : throw new Problem($"no route {route}. Known: {string.Join(", ", Routes.Select(r => $"{r.Verb} {r.Path}"))}");
+        var chosen = Routes.Where(r => route is null || $"{r.Verb} {r.Path}".Trim().Equals(route, StringComparison.OrdinalIgnoreCase)).ToList();
+        return chosen.Count > 0 ? chosen : throw new Problem($"no route {route}. Known: {string.Join(", ", Routes.Select(r => $"{r.Verb} {r.Path}".Trim()))}");
     }
 
-    public string Describe(string? route) => string.Concat(Select(route).Select(r => $"{r.Verb} {r.Path}\n"
+    public string Describe(string? route) => string.Concat(Select(route).Select(r => $"{r.Verb} {r.Path}".Trim() + "\n"
         + string.Concat(Places(r.Entry).GroupBy(p => p.File).Select(file => $"  {file.Key}: {string.Join(", ", file.OrderBy(p => p.First)
             .Select(p => $"{p.First}{(p.Last > p.First ? $"-{p.Last}" : "")} {p.Names}".TrimEnd()))}\n"))));
 

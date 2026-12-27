@@ -25,11 +25,6 @@ internal sealed class Model
         this.root = root;
         Features = [.. assembly.GetTypes().Select(Read).Where(f => f.Routes.Count > 0).OrderBy(f => f.Name)];
         if (Features.Count == 0) throw new Problem("no method in this project carries a [Route] attribute");
-        foreach (var feature in Features)
-            foreach (var rule in feature.Rules)
-                foreach (var route in feature.Routes.Where(r => rule.For is null || rule.For == r.Method.Name))
-                    if (rule.Method.ReturnType != typeof(bool) || rule.Method.GetParameters().Any(p => !route.Supplies(p)))
-                        throw new Problem($"{feature.File}:{rule.Line}: rule {rule.Method.Name} must return bool and take only parameters of {route.Method.Name}");
     }
 
     private Feature Read(Type type)
@@ -92,8 +87,4 @@ internal sealed class Model
 
 internal sealed record Feature(string Name, string File, List<Rule> Rules, List<Route> Routes);
 internal sealed record Rule(MethodInfo Method, int Status, string Text, string? For, int Line);
-internal sealed record Route(MethodInfo Method, string Verb, string Path, string Text, int Line)
-{
-    public bool Supplies(ParameterInfo wanted) =>
-        Method.GetParameters().Any(p => p.Name == wanted.Name && p.ParameterType == wanted.ParameterType);
-}
+internal sealed record Route(MethodInfo Method, string Verb, string Path, string Text, int Line);
