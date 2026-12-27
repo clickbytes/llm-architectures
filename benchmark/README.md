@@ -184,13 +184,15 @@ stream has no count, replay takes one from the receipt described below and sets
 contradicts the stream.
 
 To see how an agent read the service, run `benchmark.reading` on the event stream and
-the staged sources. For Codex add its session file. It reports the requests before the first edit
-and the share of each source file printed until then. In all 36 recorded sessions of
-the [overhead measurement](OVERHEAD.md) it found the scripted three requests and every
-file. It misses edits made by scripts other than the common shell commands.
+the staged sources. For Codex add its session file. It reports the requests before the first edit,
+the share of each source file sent to the model until then, and how many times over the
+service was printed. Only successful edits inside the workspace count. In all 36 recorded sessions
+of the [overhead measurement](OVERHEAD.md) it found the scripted three requests and every
+file. Those sessions were simple, so check each real one by hand at first. It can miss an edit made
+by a script. With `--final` it reports a doubt if sources changed without a recognized edit.
 
 ```sh
-python -m benchmark.reading codex STAGED --session SESSION.jsonl < events.jsonl
+python -m benchmark.reading codex STAGED --session SESSION.jsonl --final WORKSPACE < events.jsonl
 ```
 
 Completed submissions use per-turn Codex usage or a single Claude terminal
