@@ -915,11 +915,12 @@ def compare(runs):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--apps", type=Path, required=True, help="directory with <design>/app/Stockroom.dll")
-    parser.add_argument("--port", type=int, required=True, help="first of four consecutive free loopback ports")
+    parser.add_argument("--port", type=int, required=True, help="first of the consecutive free loopback ports, one per design")
+    parser.add_argument("--designs", nargs="+", default=DESIGNS, help="directories to compare, by default the pilot designs")
     parser.add_argument("--work", type=Path, help="existing directory for the disposable databases")
     args = parser.parse_args(argv)
     try:
-        apps = {name: (args.apps / name / "app" / "Stockroom.dll").resolve(strict=True) for name in DESIGNS}
+        apps = {name: (args.apps / name / "app" / "Stockroom.dll").resolve(strict=True) for name in args.designs}
         report = check({name: partial(published, app, args.port + offset, args.work)
                         for offset, (name, app) in enumerate(apps.items())})
     except (Infrastructure, OSError, RuntimeError) as error:
