@@ -296,6 +296,12 @@ class ParsingTests(unittest.TestCase):
                   b'{"a":1,"a":1}')
         self.assertEqual(len({equivalence.dump(equivalence.parse(body)) for body in bodies}), len(bodies))
 
+    def test_a_measurement_may_be_whole_by_chance_but_an_id_may_not(self):
+        whole, part = {"cpu": 1875, "ready": True}, {"cpu": 1984.375, "ready": True}
+        self.assertNotEqual(equivalence.kinds(whole), equivalence.kinds(part))
+        self.assertEqual(equivalence.kinds(whole, "number"), equivalence.kinds(part, "number"))
+        self.assertEqual(equivalence.kinds(whole, "number"), {"cpu": "number", "ready": "bool"})
+
     def test_steps_have_unique_names_reasons_and_known_scopes(self):
         plan = equivalence.steps()
         self.assertEqual(len({step.name for step in plan}), len(plan))

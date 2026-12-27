@@ -478,8 +478,11 @@ def fold(value):
     return rewrite(value, str.casefold)
 
 
-def kinds(value):
-    return value if value == EMPTY else rewrite(value, leaf=lambda name, item: type(item).__name__)
+def kinds(value, number=None):
+    """Replace values by their types. A measurement is whole by chance, so `number` can name int and float alike."""
+    def leaf(name, item):
+        return number if number and type(item) in (int, float) else type(item).__name__
+    return value if value == EMPTY else rewrite(value, leaf=leaf)
 
 
 def field(value, name):
@@ -571,7 +574,7 @@ class Session:
             if wanted is not None and dump(wanted) != dump(body):
                 problems.append(f"body differs from {dump(wanted)[:200]}")
             result["deviations"] += [(step.scope, problem) for problem in problems]
-            result.update(reply=reply, media=media_type(reply), body=kinds(body) if step.shape else body,
+            result.update(reply=reply, media=media_type(reply), body=kinds(body, "number") if step.shape else body,
                           issued=list(self.raw))
         else:
             getattr(self.service, step.path)(*filter(None, [step.label]))
