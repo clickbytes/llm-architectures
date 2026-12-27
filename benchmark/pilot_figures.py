@@ -1,7 +1,7 @@
 """Draw the figures of the size comparison from its table of sessions. Needs matplotlib.
 
     python -B -m benchmark.pilot_figures sessions.csv analysis
-    python -B -m benchmark.pilot_figures --tools tool-sessions.csv analysis
+    python -B -m benchmark.pilot_figures --tools tool-sessions.csv analysis    # or advice-sessions.csv
     python -B -m benchmark.pilot_figures --paths path-sessions.csv analysis
     python -B -m benchmark.pilot_figures --reader analysis/results/size-reader.csv analysis
 """
@@ -17,7 +17,7 @@ COLORS = {analysis.LAYERS: "#257de0", analysis.SLICES: "#f47230"}
 MARKS = {analysis.LAYERS: "o", analysis.SLICES: "D"}
 NAMES = {analysis.LAYERS: "Layers", analysis.SLICES: "Slices"}
 SIZES = {"small": "Small", "area": "Grown area", "large": "Large"}
-ARMS = {"plain": "No tool", "stockroom": "stockroom read", "codegraph": "CodeGraph"}
+ARMS = {"plain": "No tool", "advice": "Advice", "stockroom": "stockroom read", "codegraph": "CodeGraph"}
 LAYOUTS = {analysis.LAYERS: "Layers", analysis.SLICES: "Slices", analysis.SHORT: "Slices, short paths"}
 INK, QUIET, GRID = "#191919", "#666666", "#e4e4e4"
 
@@ -211,8 +211,9 @@ def main():
     with args.sessions.open(encoding="utf-8") as lines:
         sessions = analysis.load(lines, "arm" if args.tools else "size")
     if args.tools:
-        sessions_figure(sessions, args.folder / "tool-tokens.png", places=ARMS)
-        received_figure(received(args.sessions), "arm", ARMS, args.folder / "tool-received.png")
+        arms, prefix = {arm: name for arm, name in ARMS.items() if arm in {key[2] for key in sessions}}, args.sessions.name.split("-")[0]
+        sessions_figure(sessions, args.folder / f"{prefix}-tokens.png", places=arms)
+        received_figure(received(args.sessions), "arm", arms, args.folder / f"{prefix}-received.png")
         return
     if args.paths:
         sessions_figure(by_layout(sessions), args.folder / "path-tokens.png", places=LAYOUTS)

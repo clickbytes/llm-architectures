@@ -53,6 +53,16 @@ class PlanTests(unittest.TestCase):
         self.assertFalse({r["run"] for r in rows} & {r["run"] for r in pilot.plan(11)})
 
 
+    def test_advice_series_gives_advice_and_no_tool(self):
+        rows = list(pilot.advice(17))
+        self.assertEqual(len(rows), 2 * 5 * 2 * 3)
+        self.assertEqual({r["arm"] for r in rows}, {"plain", "advice", "stockroom"})
+        self.assertEqual(pilot.arguments("advice"), pilot.arguments("plain"))
+        said = pilot.told("task", dict(arm="advice"))
+        self.assertIn('"/stock/{sku}"', said)
+        for word in ("/history", "/reservations", "stockroom"):
+            self.assertNotIn(word, said)
+
     def test_path_series_pairs_three_layouts(self):
         rows = list(pilot.paths(13))
         self.assertEqual(len(rows), 2 * 16 * 3)

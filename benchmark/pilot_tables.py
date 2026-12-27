@@ -1,8 +1,8 @@
-"""Write every table of the size, tool and path series from their session files.
+"""Write every table of the size, tool, path and advice series from their session files.
 
     python -B -m benchmark.pilot_tables analysis/results > analysis/results/pilot.md
 
-The folder holds size-sessions.csv and size-steps.csv, and the same files for "tool" and "path" once those series have run.
+The folder holds size-sessions.csv and size-steps.csv, and the same files for "tool", "path" and "advice" once those series have run.
 """
 
 import argparse
@@ -16,7 +16,7 @@ from benchmark import pilot_analysis as analysis, pilot_steps
 
 DESIGN = {analysis.LAYERS: "layers", analysis.SLICES: "slices"}
 EVERY = DESIGN | {analysis.SHORT: "slices, short paths"}
-ARMS = {"plain": "no tool", "stockroom": "`stockroom read`", "codegraph": "`codegraph explore`"}
+ARMS = {"plain": "no tool", "advice": "advice", "stockroom": "`stockroom read`", "codegraph": "`codegraph explore`"}
 MEASURE = dict(tokens="All tokens", requests="Requests", read_before_edit="Tokens added before the first edit",
                output_tokens="Output tokens", dollars="List price", seconds="Duration")
 RECEIVED = dict(list="File lists", search="Search results", read="Source", tool="Tool output", failed="Refusals and errors")
@@ -136,21 +136,27 @@ def size_series(folder, draws):
     yield from table(["Task", "Design", "Source", "Search results", "File lists", "Refusals and errors", "Together"], by_task(folder, "size", "large"))
 
 
-def tool_series(folder, draws):
-    with (folder / "tool-sessions.csv").open(encoding="utf-8") as lines:
+def tool_series(folder, draws, prefix="tool", title="Tool"):
+    with (folder / f"{prefix}-sessions.csv").open(encoding="utf-8") as lines:
         rows = list(csv.DictReader(lines))
-    with (folder / "tool-sessions.csv").open(encoding="utf-8") as lines:
+    with (folder / f"{prefix}-sessions.csv").open(encoding="utf-8") as lines:
         found = analysis.tool_report(analysis.load(lines, "arm"), draws)
-    yield "## Tool series, large services only"
+    yield f"## {title} series, large services only"
     yield ""
     yield (f"{len(rows)} sessions, {sum(float(row['dollars']) for row in rows):.2f} USD at list prices, "
            f"{accepted(rows)}. Saving against sessions without a tool.")
     yield from table(["Tool", "Measure", "Designs", "Pairs", "Saving of the tool"],
                      [[ARMS[row["arm"]], MEASURE[row["measure"]], " and ".join(DESIGN[d] for d in row["designs"]), row["pairs"], percent(row["saving"])]
                       for row in found["gains"] if row])
+    if "over_advice" in found:
+        yield "The tool against the advice:"
+        yield from table(["Measure", "Designs", "Pairs", "Saving of `stockroom read` over advice"],
+                         [[MEASURE[row["measure"]], " and ".join(DESIGN[d] for d in row["designs"]), row["pairs"], percent(row["saving"])] for row in found["over_advice"] if row])
+        yield f"By the rule, advice over no advice: **{found['verdicts'][0]}**. The tool over advice: **{found['verdicts'][1]}**."
+        yield ""
     yield "Each task alone, all tokens, both designs. This table was added after the result was known:"
     yield from table(["Tool", "Task", "Pairs", "Saving of the tool"], [[ARMS[row["arm"]], task, row["pairs"], percent(row["saving"])] for task, row in found["tasks"] if row])
-    slow = {arm: sum(int(row["checks_timed_out"]) > 0 for row in rows if (row["arm"] or "plain") == arm) for arm in ARMS}
+    slow = {arm: sum(int(row["checks_timed_out"]) > 0 for row in rows if (row["arm"] or "plain") == arm) for arm in ARMS if arm in {row["arm"] or "plain" for row in rows}}
     yield ("On the busy computer a check of the agent ended on a time limit in some sessions: " + ", ".join(f"{ARMS[arm]} {n}" for arm, n in slow.items())
            + ". Saving without the pairs they belong to, also a look back: "
            + ", ".join(f"{ARMS[row['arm']]} {percent(row['saving'])} in {row['pairs']} pairs" for row in found["calm"] if row) + ".")
@@ -168,7 +174,7 @@ def tool_series(folder, draws):
     yield "Means per cell:"
     yield from cells(found["cells"], "Tool", ARMS)
     yield "What the input consists of, means over L1 and L2:"
-    yield from received(folder, "tool", "Tool", "arm", ARMS)
+    yield from received(folder, prefix, "Tool", "arm", ARMS)
 
 
 def path_series(folder, draws):
@@ -194,15 +200,17 @@ def path_series(folder, draws):
 
 
 def document(folder, draws=10000):
-    yield "# Results of the size, tool and path series"
+    yield "# Results of the size, tool, path and advice series"
     yield ""
-    yield "Written by `benchmark/pilot_tables.py`. Do not edit. The method is in [I-0002](../../iterations/I-0002.md), [I-0003](../../iterations/I-0003.md) and [I-0004](../../iterations/I-0004.md)."
+    yield "Written by `benchmark/pilot_tables.py`. Do not edit. The method is in [I-0002](../../iterations/I-0002.md), [I-0003](../../iterations/I-0003.md), [I-0004](../../iterations/I-0004.md) and [I-0005](../../iterations/I-0005.md)."
     yield ""
     yield from size_series(folder, draws)
     if (folder / "tool-sessions.csv").exists():
         yield from tool_series(folder, draws)
     if (folder / "path-sessions.csv").exists():
         yield from path_series(folder, draws)
+    if (folder / "advice-sessions.csv").exists():
+        yield from tool_series(folder, draws, "advice", "Advice")
 
 
 def text(folder, draws=10000):

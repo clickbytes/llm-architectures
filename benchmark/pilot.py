@@ -41,7 +41,10 @@ INPUT = usage.CLAUDE_INPUT
 # comparison is left out, because that prints the whole schema, over 700 KB in a large service.
 ROUTE_LINES = ("Before opening files run stockroom read 'VERB PATH' with the route as the source writes it.\n"
                "Treat the source it prints as read.\n")
-ARMS = dict(plain=("", ""), stockroom=(ROUTE_LINES, "Bash(stockroom read:*)"),
+# The same start without any tool. The route in the example belongs to neither task.
+ADVICE_LINES = ('Before opening files search the source for the route in quotes, exactly as the source writes it, for example "/stock/{sku}".\n'
+                "Open only the files that this search leads to.\n")
+ARMS = dict(plain=("", ""), advice=(ADVICE_LINES, ""), stockroom=(ROUTE_LINES, "Bash(stockroom read:*)"),
             codegraph=(tooling.TWO_LINES, "Bash(codegraph explore:*)"))
 
 
@@ -68,17 +71,22 @@ def block(rng, seed, task, repetition, sizes):
         yield dict(run=name, task=task, repetition=repetition, design=design, size=size)
 
 
-def tools(seed, repetitions=8):
+def tools(seed, repetitions=8, arms=("plain", "stockroom", "codegraph")):
     """The second series: large services only, with and without a navigation tool."""
     rng = random.Random(seed)
     blocks = [(task, repetition) for task in TASKS for repetition in range(1, repetitions + 1)]
     rng.shuffle(blocks)
     for task, repetition in blocks:
-        cells = [(design, arm) for design in DESIGNS for arm in ARMS]
+        cells = [(design, arm) for design in DESIGNS for arm in arms]
         rng.shuffle(cells)
         for design, arm in cells:
             name = sha256(f"{seed}-{task}-{repetition}-{design}-{arm}".encode()).hexdigest()[:8]
             yield dict(run=name, task=task, repetition=repetition, design=design, size="large", arm=arm)
+
+
+def advice(seed):
+    """The fourth series: advice to search for the exact route, against no advice and against the tool."""
+    return tools(seed, 5, ("plain", "advice", "stockroom"))
 
 
 def paths(seed, repetitions=16):
@@ -526,7 +534,7 @@ def table(rows, out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["plan", "tools", "paths", "calibration", "run", "regrade", "table"])
+    parser.add_argument("action", choices=["plan", "tools", "paths", "advice", "calibration", "run", "regrade", "table"])
     parser.add_argument("--stockroom", type=Path, help="published stockroom.dll, for the tool arm")
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
@@ -541,8 +549,8 @@ def main():
     if ROOT == root or ROOT in root.parents:
         parser.error("--root must lie outside the checkout")
     global PORTS
-    if args.action in ("plan", "tools", "paths", "calibration"):
-        print(json.dumps(list(dict(plan=plan, tools=tools, paths=paths, calibration=calibration)[args.action](args.seed)), indent=1))
+    if args.action in ("plan", "tools", "paths", "advice", "calibration"):
+        print(json.dumps(list(dict(plan=plan, tools=tools, paths=paths, advice=advice, calibration=calibration)[args.action](args.seed)), indent=1))
     elif args.action == "table":
         table([dict(row, outside=reached_outside(root / "runs" / row["run"]), checks_timed_out=timed_out(root / "runs" / row["run"]))
                for row in results(root)], sys.stdout)

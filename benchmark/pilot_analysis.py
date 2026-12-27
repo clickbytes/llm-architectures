@@ -169,11 +169,11 @@ def success(sessions, tasks):
                            tokens_per_accepted=round(sum(r["tokens"] or 0 for r in rows) / good) if good else None)
 
 
-def gain(sessions, measure, arm, designs=(LAYERS, SLICES), draws=10000, seed=1):
-    """Saving of an arm over the plain sessions of the same task, repetition and design, each task and design weighted equally."""
-    # The same pairing as for designs, with the arm in the place of slices and plain in that of layers.
+def gain(sessions, measure, arm, designs=(LAYERS, SLICES), draws=10000, seed=1, over="plain"):
+    """Saving of an arm over the sessions of another, usually plain ones, of the same task, repetition and design. Each task and design weighs the same."""
+    # The same pairing as for designs, with the arm in the place of slices and the other in that of layers.
     turned = {(f"{task} {design}", repetition, "one", SLICES if where == arm else LAYERS): row
-              for (task, repetition, where, design), row in sessions.items() if where in (arm, "plain") and design in designs}
+              for (task, repetition, where, design), row in sessions.items() if where in (arm, over) and design in designs}
     strata = sorted({key[0] for key in turned})
     logs = {name: found for name, found in pairs(turned, "one", measure, strata).items() if found}
     if not logs:
@@ -181,7 +181,7 @@ def gain(sessions, measure, arm, designs=(LAYERS, SLICES), draws=10000, seed=1):
     rng, savings = random.Random(seed), []
     for _ in range(draws):
         savings.append(saving(level(logs, {name: rng.choices(sorted(found), k=len(found)) for name, found in logs.items()})))
-    return dict(measure=measure, arm=arm, designs=list(designs), pairs=sum(map(len, logs.values())),
+    return dict(measure=measure, arm=arm, over=over, designs=list(designs), pairs=sum(map(len, logs.values())),
                 saving=(saving(level(logs)), *interval(savings)))
 
 
@@ -232,6 +232,10 @@ def tool_report(sessions, draws=10000):
     # Added after the result was known.
     made["tasks"] = [(task, gain({key: row for key, row in sessions.items() if key[0] == task}, "tokens", arm, draws=draws))
                      for arm in arms for task in LOCAL]
+    if "advice" in arms:
+        made["over_advice"] = [gain(sessions, m, "stockroom", designs, draws, over="advice") for m in ("tokens", "requests")
+                               for designs in ((LAYERS, SLICES), (LAYERS,), (SLICES,))]
+        made["verdicts"] = [path_verdict(gain(sessions, "tokens", "advice", draws=draws)), path_verdict(made["over_advice"][0])]
     made["calm"] = [calm_gain(sessions, arm, draws) for arm in arms]
     made["designs"] = [compare(sessions, "tokens", LOCAL, "plain", arm, draws) for arm in arms]
     made["success"] = list(success(sessions, LOCAL))
