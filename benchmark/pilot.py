@@ -36,6 +36,9 @@ OTHERS = ("K1", "K2", "S1", "S2")
 MODEL, EFFORT = "claude-sonnet-5-6", "medium"
 SECONDS, DOLLARS, TOTAL_DOLLARS = 1800, 3.0, 50.0
 INPUT = usage.CLAUDE_INPUT
+# What the agent is told about a tool, word for word as in the offline comparison, and the command it may then run.
+ARMS = dict(plain=("", ""), stockroom=(tooling.OWN_LINES, "Bash(stockroom read:*)"),
+            codegraph=(tooling.TWO_LINES, "Bash(codegraph explore:*)"))
 
 
 def plan(seed, local=20, area=6, others=3):
@@ -61,6 +64,19 @@ def block(rng, seed, task, repetition, sizes):
         yield dict(run=name, task=task, repetition=repetition, design=design, size=size)
 
 
+def tools(seed, repetitions=8):
+    """The second series: large services only, with and without a navigation tool."""
+    rng = random.Random(seed)
+    blocks = [(task, repetition) for task in TASKS for repetition in range(1, repetitions + 1)]
+    rng.shuffle(blocks)
+    for task, repetition in blocks:
+        cells = [(design, arm) for design in DESIGNS for arm in ARMS]
+        rng.shuffle(cells)
+        for design, arm in cells:
+            name = sha256(f"{seed}-{task}-{repetition}-{design}-{arm}".encode()).hexdigest()[:8]
+            yield dict(run=name, task=task, repetition=repetition, design=design, size="large", arm=arm)
+
+
 def calibration(seed):
     return block(random.Random(seed), seed, "CAL", 1, SIZES[:2])
 
@@ -77,8 +93,11 @@ def pins():
     return dict(line.split("=", 1) for line in text.splitlines() if line and not line.startswith("#"))
 
 
-def install(root):
-    """Put stockroom-test and its helpers where the client finds them. Nothing there names the checkout."""
+def install(root, stockroom=None):
+    """Put stockroom-test and its helpers where the client finds them. Nothing there names the checkout.
+
+    Commands of the tool arms lie in folders of their own, so a session without a tool cannot find them.
+    """
     folder = root / "bin"
     folder.mkdir(parents=True, exist_ok=True)
     (root / "feed").mkdir(exist_ok=True)
@@ -88,7 +107,31 @@ def install(root):
     python = Path(sys.executable).as_posix()
     (folder / "stockroom-test").write_text(f'#!/bin/sh\nexec "{python}" -B "{(folder / "command.py").as_posix()}"\n',
                                            encoding="utf-8", newline="\n")
+    if stockroom:
+        own = root / "bin-stockroom"
+        shutil.copytree(stockroom.parent, own / "tool", dirs_exist_ok=True)
+        (own / "stockroom").write_text(f'#!/bin/sh\nexec dotnet "{(own / "tool" / stockroom.name).as_posix()}" "$@"\n',
+                                       encoding="utf-8", newline="\n")
     return folder
+
+
+def equip(root, folder, arm):
+    """Variables for the arm. Build the index or the compiled copy before the session, as a team would have it ready."""
+    made = environment(root, folder)
+    workspace = folder / "workspace"
+    if arm == "stockroom":
+        build = folder / "tmp" / "tool"
+        build.mkdir(parents=True)
+        made |= dict(PATH=str(root / "bin-stockroom") + os.pathsep + made["PATH"], STOCKROOM_BUILD=str(build),
+                     STOCKROOM_RESTORE=str(root / "feed"), MSYS_NO_PATHCONV="1")
+        command = ["dotnet", str(root / "bin-stockroom" / "tool" / "stockroom.dll"), "read", "startup"]
+    elif arm == "codegraph":
+        made |= tooling.QUIET
+        command = [shutil.which("codegraph"), "init", "-y", "--local-only", str(workspace)]
+    else:
+        return made
+    subprocess.run(command, cwd=workspace, env=made, check=True, capture_output=True)
+    return made
 
 
 def environment(root, folder):
@@ -104,14 +147,14 @@ def environment(root, folder):
                                 BASH_DEFAULT_TIMEOUT_MS="600000", BASH_MAX_TIMEOUT_MS="600000")
 
 
-def arguments():
+def arguments(arm="plain"):
     """The preset of the study without the settings, hooks and plugins of the host's user.
 
     The preset allows reading and writing without a path, which is safe only in a container. Here reading in the
     working directory needs no rule, and everything not allowed is refused.
     """
     words = clients.arguments("claude-code", MODEL, EFFORT)
-    words[words.index("--allowedTools") + 1] = "Edit(./**),Bash(stockroom-test)"
+    words[words.index("--allowedTools") + 1] = ",".join(filter(None, ("Edit(./**)", "Bash(stockroom-test)", ARMS[arm][1])))
     return words + ["--setting-sources", "project", "--max-budget-usd", str(DOLLARS)]
 
 
@@ -142,9 +185,11 @@ def session(root, trial, files, prompt):
     workspace = folder / "workspace"
     write(workspace, files)
     program = shutil.which("claude")
+    arm = trial.get("arm", "plain")
+    variables = equip(root, folder, arm)
     began = time.time()
     with (folder / "events.jsonl").open("wb") as out, (folder / "stderr.txt").open("wb") as err:
-        process = subprocess.Popen([program, *arguments()], cwd=workspace, env=environment(root, folder),
+        process = subprocess.Popen([program, *arguments(arm)], cwd=workspace, env=variables,
                                    stdin=subprocess.PIPE, stdout=out, stderr=err)
         try:
             process.communicate(prompt.encode("utf-8"), timeout=SECONDS)
@@ -362,11 +407,18 @@ def one(root, trial, files, prompt):
         raise RuntimeError(f"the budget is used up at {spent:.2f} USD")
     row = session(root, trial, files, prompt)
     row.update(measure(folder, files))
+    shutil.rmtree(folder / "workspace" / ".codegraph", ignore_errors=True)
     row["changed"] = changed(files, folder / "workspace")
     row.update(grade(folder, trial["task"], root))
     shutil.rmtree(folder / "tmp", ignore_errors=True)
     target.write_text(json.dumps(row, indent=1), encoding="utf-8")
     return row
+
+
+def told(prompt, trial):
+    """The task with the two lines about the tool in front, if the session has one."""
+    lines = ARMS[trial.get("arm", "plain")][0]
+    return f"{lines}\n{prompt}" if lines else prompt
 
 
 def results(root):
@@ -381,26 +433,28 @@ def brief(row):
             f"doubts={len(row['doubts'])} stopped={row['stopped']}")
 
 
-COLUMNS = """run task repetition design size began seconds exit stopped complete accepted built input_tokens cached_input_tokens
+COLUMNS = """run task repetition design size arm began seconds exit stopped complete accepted built input_tokens cached_input_tokens
 cache_write_input_tokens output_tokens requests requests_before_edit context_first context_at_edit context_last
 searches_before_edit characters_before_edit service_seen_before_edit refused lower_bound source_sha256 dollars model client""".split()
 
 
 def table(rows, out):
     writer = csv.writer(out, lineterminator="\n")
-    writer.writerow([*COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "outside",
+    writer.writerow([*COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "tool_calls", "outside",
                      "suspicious_tests"])
-    for row in sorted(rows, key=lambda r: (r["task"], r["repetition"], r["size"], r["design"])):
+    for row in sorted(rows, key=lambda r: (r["task"], r["repetition"], r["size"], r["design"], r.get("arm", ""))):
         code = {name: marks for name, marks in row["changed"].items() if name.endswith(".cs")}
         writer.writerow([row.get(name) for name in COLUMNS] + [
             len(row["files_opened_before_edit"]), len(code), sum(m[0] for m in code.values()), sum(m[1] for m in code.values()),
-            sum("stockroom-test" in c["command"] for c in row["shell"]), len(row["outside"]),
+            sum("stockroom-test" in c["command"] for c in row["shell"]),
+            sum(bool(re.search(r"\b(?:stockroom read|codegraph explore)\b", c["command"])) for c in row["shell"]), len(row["outside"]),
             len(row["suspicious_tests"])])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["plan", "calibration", "run", "table"])
+    parser.add_argument("action", choices=["plan", "tools", "calibration", "run", "table"])
+    parser.add_argument("--stockroom", type=Path, help="published stockroom.dll, for the tool arm")
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--seed", type=int)
@@ -411,19 +465,21 @@ def main():
     root = args.root.resolve()
     if ROOT == root or ROOT in root.parents:
         parser.error("--root must lie outside the checkout")
-    if args.action in ("plan", "calibration"):
-        print(json.dumps(list((plan if args.action == "plan" else calibration)(args.seed)), indent=1))
+    if args.action in ("plan", "tools", "calibration"):
+        print(json.dumps(list(dict(plan=plan, tools=tools, calibration=calibration)[args.action](args.seed)), indent=1))
     elif args.action == "table":
         table(results(root), sys.stdout)
     else:
         trials = json.loads(args.plan.read_text(encoding="utf-8"))
         if args.only:
             trials = [t for t in trials if {t["size"], t["design"]} & set(args.only)]
-        install(root)
+        if any(t.get("arm") == "stockroom" for t in trials) and not args.stockroom:
+            parser.error("the arm stockroom needs --stockroom")
+        install(root, args.stockroom)
         texts = manifest.prompts()
         files = {(d, s): sources(d, s, args.commit) for d, s in {(t["design"], t["size"]) for t in trials}}
         with ThreadPoolExecutor(args.jobs) as pool:
-            for row in pool.map(lambda t: one(root, t, files[t["design"], t["size"]], texts[t["task"]]), trials):
+            for row in pool.map(lambda t: one(root, t, files[t["design"], t["size"]], told(texts[t["task"]], t)), trials):
                 print(brief(row), flush=True)
 
 

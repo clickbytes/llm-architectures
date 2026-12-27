@@ -1,6 +1,7 @@
 """Compare designs and sizes in the recorded sessions of the size comparison. Written before any main session.
 
     python -B -m benchmark.pilot_analysis sessions.csv
+    python -B -m benchmark.pilot_analysis --tools tool-sessions.csv
 
 Every ratio is slices over layers between two sessions of the same task, repetition and size. A mean ratio is the
 geometric mean over the pairs, with every task weighted equally. Intervals resample the repetitions within each task.
@@ -24,8 +25,8 @@ def number(text):
     return float(text) if text not in ("", "None", None) else None
 
 
-def load(lines):
-    """One dictionary per session, keyed by task, repetition, size and design. A session that left its folder is refused."""
+def load(lines, by="size"):
+    """One dictionary per session, keyed by task, repetition, size (or arm) and design. One that left its folder is refused."""
     found, codes = {}, defaultdict(set)
     for row in csv.DictReader(lines):
         codes[row["size"], row["design"]].add(row["source_sha256"])
@@ -35,13 +36,14 @@ def load(lines):
             raise ValueError(f"{row['run']} reached outside its workspace: replace it before the analysis")
         made = {name: number(row[name]) for name in ("input_tokens", "output_tokens", "requests", "requests_before_edit",
                                                      "context_first", "context_at_edit", "dollars", "seconds",
-                                                     "files_opened_before_edit", "searches_before_edit", "test_runs")}
+                                                     "files_opened_before_edit", "searches_before_edit", "test_runs",
+                                                     "tool_calls")}
         made["tokens"] = made["input_tokens"] + made["output_tokens"] if made["input_tokens"] is not None else None
         # Tokens that reached the model between its first request and the one that edits, its own words included.
         made["read_before_edit"] = (made["context_at_edit"] - made["context_first"]
                                     if made["context_at_edit"] is not None else None)
         made["accepted"] = row["accepted"] == "True"
-        key = row["task"], int(row["repetition"]), row["size"], row["design"]
+        key = row["task"], int(row["repetition"]), row[by] or "plain", row["design"]
         if key in found:
             raise ValueError(f"two sessions for {key}")
         found[key] = made
@@ -143,7 +145,7 @@ def cells(sessions):
     for key in sorted(groups):
         rows = groups[key]
         average = {name: round(mean([r[name] for r in rows if r[name] is not None]), 3 if name == "dollars" else 1)
-                   for name in (*MEASURES, "requests_before_edit", "files_opened_before_edit", "test_runs")
+                   for name in (*MEASURES, "requests_before_edit", "files_opened_before_edit", "test_runs", "tool_calls")
                    if any(r[name] is not None for r in rows)}
         yield dict(zip(("task", "size", "design"), key), sessions=len(rows), accepted=sum(r["accepted"] for r in rows), **average)
 
@@ -157,6 +159,32 @@ def success(sessions, tasks):
                 good = sum(r["accepted"] for r in rows)
                 yield dict(size=size, design=design, sessions=len(rows), accepted=good,
                            tokens_per_accepted=round(sum(r["tokens"] or 0 for r in rows) / good) if good else None)
+
+
+def gain(sessions, measure, arm, designs=(LAYERS, SLICES), draws=10000, seed=1):
+    """Saving of an arm over the plain sessions of the same task, repetition and design, each task and design weighted equally."""
+    # The same pairing as for designs, with the arm in the place of slices and plain in that of layers.
+    turned = {(f"{task} {design}", repetition, "one", SLICES if where == arm else LAYERS): row
+              for (task, repetition, where, design), row in sessions.items() if where in (arm, "plain") and design in designs}
+    strata = sorted({key[0] for key in turned})
+    logs = {name: found for name, found in pairs(turned, "one", measure, strata).items() if found}
+    if not logs:
+        return None
+    rng, savings = random.Random(seed), []
+    for _ in range(draws):
+        savings.append(saving(level(logs, {name: rng.choices(sorted(found), k=len(found)) for name, found in logs.items()})))
+    return dict(measure=measure, arm=arm, designs=list(designs), pairs=sum(map(len, logs.values())),
+                saving=(saving(level(logs)), *interval(savings)))
+
+
+def tool_report(sessions, draws=10000):
+    arms = sorted({key[2] for key in sessions} - {"plain"})
+    made = dict(gains=[gain(sessions, m, arm, designs, draws) for arm in arms for m in MEASURES
+                       for designs in ((LAYERS, SLICES), (LAYERS,), (SLICES,)) if m in ("tokens", "requests") or len(designs) == 2])
+    made["designs"] = [compare(sessions, "tokens", LOCAL, "plain", arm, draws) for arm in arms]
+    made["success"] = list(success(sessions, LOCAL))
+    made["cells"] = list(cells(sessions))
+    return rounded(made)
 
 
 def rounded(value):
@@ -182,8 +210,9 @@ def report(sessions, draws=10000):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("sessions", type=argparse.FileType("r", encoding="utf-8"))
+    parser.add_argument("--tools", action="store_true", help="the series with navigation tools")
     args = parser.parse_args()
-    json.dump(report(load(args.sessions)), sys.stdout, indent=1)
+    json.dump(tool_report(load(args.sessions, "arm")) if args.tools else report(load(args.sessions)), sys.stdout, indent=1)
     print()
 
 

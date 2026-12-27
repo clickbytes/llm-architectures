@@ -10,7 +10,7 @@ def made(effect, *, noise=0.0, seed=3, accepted=lambda *_: True, repetitions=10)
     """Sessions in which slices use `effect[size]` times the tokens of layers."""
     rng = random.Random(seed)
     out = io.StringIO()
-    names = [*pilot.COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "outside", "suspicious_tests"]
+    names = [*pilot.COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "tool_calls", "outside", "suspicious_tests"]
     writer = csv.DictWriter(out, names)
     writer.writeheader()
     for task in analysis.LOCAL:
@@ -39,6 +39,20 @@ class AnalysisTests(unittest.TestCase):
     def test_a_small_certain_change_gets_both_statements(self):
         found = analysis.report(analysis.load(made(dict(small=1, large=.96))), draws=200)
         self.assertEqual(found["verdict"], "supports a growing advantage but speaks against an advantage that matters")
+
+    def test_gain_of_an_arm_over_plain(self):
+        lines = made(dict(plain=.9, stockroom=.9)).getvalue().splitlines()
+        # The helper writes the arm where the size stands and layers of every arm cost the same, so shift one arm by hand.
+        sessions = analysis.load(lines)
+        for key, row in sessions.items():
+            if key[2] == "stockroom":
+                row["tokens"] *= .75
+        found = analysis.tool_report(sessions, draws=200)
+        for row in found["gains"][:3]:
+            self.assertEqual(row["measure"], "tokens")
+            self.assertAlmostEqual(row["saving"][0], .25, 3)
+        self.assertEqual([row["pairs"] for row in found["gains"][:3]], [40, 20, 20])
+        self.assertAlmostEqual(found["designs"][0]["change_points"][0], 0, 3)
 
     def test_t_interval(self):
         for freedom, value in ((6, 2.4469), (10, 2.2281), (38, 2.0244), (120, 1.9799)):

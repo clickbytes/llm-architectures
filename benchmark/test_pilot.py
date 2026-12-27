@@ -43,7 +43,24 @@ class PlanTests(unittest.TestCase):
         self.assertEqual([r["task"] in pilot.TASKS for r in rows], sorted((r["task"] in pilot.TASKS for r in rows), reverse=True))
 
 
+    def test_tool_series_pairs_every_arm(self):
+        rows = list(pilot.tools(11))
+        self.assertEqual(len(rows), 2 * 8 * 2 * 3)
+        for start in range(0, len(rows), 6):
+            block = rows[start:start + 6]
+            self.assertEqual(len({(r["task"], r["repetition"]) for r in block}), 1)
+            self.assertEqual(len({(r["design"], r["arm"]) for r in block}), 6)
+        self.assertFalse({r["run"] for r in rows} & {r["run"] for r in pilot.plan(11)})
+
+
 class PresetTests(unittest.TestCase):
+    def test_an_arm_adds_its_two_lines_and_one_command(self):
+        plain, own = pilot.arguments(), pilot.arguments("stockroom")
+        self.assertEqual([(a, b) for a, b in zip(plain, own) if a != b],
+                         [("Edit(./**),Bash(stockroom-test)", "Edit(./**),Bash(stockroom-test),Bash(stockroom read:*)")])
+        self.assertEqual(pilot.told("Do it.\n", {}), "Do it.\n")
+        self.assertTrue(pilot.told("Do it.\n", dict(arm="codegraph")).endswith("treat the source it prints as read.\n\nDo it.\n"))
+
     def test_nothing_outside_the_workspace_is_allowed(self):
         words = pilot.arguments()
         self.assertEqual(words[words.index("--allowedTools") + 1], "Edit(./**),Bash(stockroom-test)")
@@ -124,7 +141,7 @@ class RecordTests(unittest.TestCase):
                                                      shell=[dict(command="stockroom-test"), dict(command="ls")])
         out = io.StringIO()
         pilot.table([row], out)
-        self.assertTrue(out.getvalue().splitlines()[1].endswith("0,1,3,1,1,0,0"))
+        self.assertTrue(out.getvalue().splitlines()[1].endswith("0,1,3,1,1,0,0,0"))
 
     def test_an_area_service_holds_the_inventory_only(self):
         for design in pilot.DESIGNS:
