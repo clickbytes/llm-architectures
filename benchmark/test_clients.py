@@ -18,11 +18,10 @@ class ClientTests(unittest.TestCase):
         codex = arguments("codex", "sample", "medium")
         self.assertIn("--json", codex)
         self.assertEqual(codex[-1], "-")
-        self.assertEqual(codex[codex.index("--sandbox") + 1], "workspace-write")
-        self.assertEqual(codex[codex.index("-c") + 1], "sandbox_workspace_write.network_access=true")
+        self.assertEqual(codex[codex.index("--sandbox") + 1], "danger-full-access")
+        self.assertIn("only inside the isolated trial container", " ".join(preview("codex", "sample", "medium")["notes"]))
         # The session file is the client's only record of its request count.
         self.assertNotIn("--ephemeral", codex)
-        self.assertEqual(len(preview("codex", "sample", "medium")["unverified"]), 2)
         claude = arguments("claude-code", "sample", "medium")
         self.assertIn("stream-json", claude)
         self.assertIn("--strict-mcp-config", claude)

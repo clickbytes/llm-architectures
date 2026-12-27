@@ -19,8 +19,7 @@ def arguments(agent, model, effort):
     selection = ["--model", model, "--effort", effort]
     if agent == "codex":
         return ["exec", "--ignore-user-config", "--skip-git-repo-check",
-                "--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=true",
-                "--json", *selection, "-"]
+                "--sandbox", "danger-full-access", "--json", *selection, "-"]
     if agent == "claude-code":
         return ["--print", "--output-format", "stream-json", "--verbose",
                 "--no-session-persistence", "--no-chrome", "--strict-mcp-config",
@@ -30,16 +29,17 @@ def arguments(agent, model, effort):
     raise ValueError("unknown agent")
 
 
-# Read from documentation and source. Only a calibration run can confirm them.
-UNVERIFIED = {
+# Observed with the real clients against a local stand-in for their provider. No model has confirmed them.
+NOTES = {
     "codex": ["Without --ephemeral the session file in the container's home holds one usage record per request.",
-              "network_access lets stockroom-test open loopback sockets. The container itself has no network."],
+              "danger-full-access is safe only inside the isolated trial container, which is the sandbox. "
+              "Codex cannot create its own there: every command fails and Codex still exits with status 0."],
     "claude-code": [],
 }
 
 
 def preview(agent, model, effort):
-    return {"agent": agent, "arguments": arguments(agent, model, effort), "unverified": UNVERIFIED[agent],
+    return {"agent": agent, "arguments": arguments(agent, model, effort), "notes": NOTES[agent],
             "prompt": "stdin", "events": "stdout", "diagnostics": "stderr",
             "status": "unvalidated preview"}
 
