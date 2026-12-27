@@ -20,6 +20,7 @@ One table row per calculation, with these columns: the claim, the script, its in
 |---|---|---|---|
 | I-0001, exploratory context sizes | benchmark/context_cost.py and private reference transforms | Baseline 0f33a4e and checksummed inputs in data/inputs.tsv | [Reproduction steps](../benchmark/CONTEXT.md) check the published measurements and their scope. |
 | Q-0003, limits on a 20% saving | benchmark/scale.py | benchmark/reference-context.csv, assumed overhead, turns and variation, seed 42 | `python -B -m benchmark.scale` prints every number in [SCALE.md](../benchmark/SCALE.md). `benchmark.test_scale` checks the algebra by hand-computed cases. |
+| Q-0003, client overhead | benchmark/standin.py | Request logs of Codex CLI 0.180.0 and Claude Code 2.1.358 against a local stand-in, kept outside the repository, and the prompt of L1 | `python -B -m benchmark.standin measure LOG --prompt PROMPT --ranks RANKS` prints the counts in [OVERHEAD.md](../benchmark/OVERHEAD.md). `benchmark.test_standin` checks replay and counting. |
 | C-0001, differential comparison | benchmark/equivalence.py | Four published services | `python -B -m benchmark.equivalence --apps ROOT --port 5300` exits with 0 when no difference falls inside the HTTP contract. `benchmark.test_equivalence` injects differences it must report. |
 
 ## Simulations
