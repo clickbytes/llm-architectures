@@ -44,6 +44,7 @@ def load(lines, by="size"):
         made["read_before_edit"] = (made["context_at_edit"] - made["context_first"]
                                     if made["context_at_edit"] is not None else None)
         made["accepted"] = row["accepted"] == "True"
+        made["checks_timed_out"] = number(row.get("checks_timed_out")) or 0
         key = row["task"], int(row["repetition"]), row[by] or "plain", row["design"]
         if key in found:
             raise ValueError(f"two sessions for {key}")
@@ -126,6 +127,12 @@ def compare(sessions, measure, tasks, first="small", second="large", draws=10000
                 # Positive: slices save more at the second size.
                 change_log=(x - y, *interval(spread["logs"])), change_log_t=by_t(changes),
                 change_points=(saving(y) - saving(x), *interval(spread["points"])))
+
+
+def calm(sessions):
+    """The sessions without any pair in which a check of the agent ended on a time limit."""
+    disturbed = {(task, repetition) for (task, repetition, *_), row in sessions.items() if row["checks_timed_out"]}
+    return {key: row for key, row in sessions.items() if key[:2] not in disturbed}
 
 
 def verdict(found):
@@ -235,6 +242,7 @@ def report(sessions, draws=10000):
     made["measures"] = [compare(sessions, m, LOCAL, draws=draws) for m in MEASURES[1:]]
     # Added after an independent reading of the finished series. The rule judges both tasks together.
     made["tasks"] = {task: compare(sessions, "tokens", (task,), draws=draws) for task in LOCAL}
+    made["calm"] = compare(calm(sessions), "tokens", LOCAL, draws=draws)
     made["area"] = [found for m in ("tokens", "read_before_edit") for second in ("area", "large")
                     if (found := compare(sessions, m, LOCAL, "small" if second == "area" else "area", second, draws))]
     made["others"] = [found for m in ("tokens", "requests", "read_before_edit") if (found := compare(sessions, m, OTHERS, draws=draws))]

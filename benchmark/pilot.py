@@ -467,6 +467,14 @@ def reached_outside(folder):
     return [c["input"] for c in calls([local(e, folder / "workspace") for e in raw if e["type"] != "tool_progress"]) if outside(c)]
 
 
+def timed_out(folder):
+    """How many checks of the agent ended on a time limit, as happens to a slow start on a busy computer."""
+    raw = usage.parse((folder / "events.jsonl").read_text(encoding="utf-8"), cut=True)
+    results = [block for event in raw if event["type"] == "user" and isinstance(event["message"]["content"], list)
+               for block in event["message"]["content"] if block.get("type") == "tool_result"]
+    return sum(bool(re.search(r"TimeoutError|timed out|ConnectionRefused|did not start", reading.flat(block.get("content")))) for block in results)
+
+
 def results(root):
     return [json.loads(path.read_text(encoding="utf-8")) for path in sorted((root / "runs").glob("*/result.json"))]
 
@@ -487,14 +495,14 @@ searches_before_edit characters_before_edit service_seen_before_edit refused low
 def table(rows, out):
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow([*COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "tool_calls", "outside",
-                     "suspicious_tests"])
+                     "suspicious_tests", "checks_timed_out"])
     for row in sorted(rows, key=lambda r: (r["task"], r["repetition"], r["size"], r["design"], r.get("arm", ""))):
         code = {name: marks for name, marks in row["changed"].items() if name.endswith(".cs")}
         writer.writerow([row.get(name) for name in COLUMNS] + [
             len(row["files_opened_before_edit"]), len(code), sum(m[0] for m in code.values()), sum(m[1] for m in code.values()),
             sum("stockroom-test" in c["command"] for c in row["shell"]),
             sum(bool(re.search(r"\b(?:stockroom read|codegraph explore)\b", c["command"])) for c in row["shell"]), len(row["outside"]),
-            len(row["suspicious_tests"])])
+            len(row["suspicious_tests"]), row["checks_timed_out"]])
 
 
 def main():
@@ -516,7 +524,8 @@ def main():
     if args.action in ("plan", "tools", "paths", "calibration"):
         print(json.dumps(list(dict(plan=plan, tools=tools, paths=paths, calibration=calibration)[args.action](args.seed)), indent=1))
     elif args.action == "table":
-        table([dict(row, outside=reached_outside(root / "runs" / row["run"])) for row in results(root)], sys.stdout)
+        table([dict(row, outside=reached_outside(root / "runs" / row["run"]), checks_timed_out=timed_out(root / "runs" / row["run"]))
+               for row in results(root)], sys.stdout)
     else:
         trials = json.loads(args.plan.read_text(encoding="utf-8"))
         if args.only:

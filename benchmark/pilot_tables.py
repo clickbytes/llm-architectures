@@ -88,6 +88,13 @@ def size_series(folder, draws):
     yield from table(["Task", "Pairs", "Saving of slices, small", "Saving of slices, large", "Change in points", "Change of the log ratio, t interval"],
                      [[task, row["pairs"], *(percent(row["saving"][size]) for size in row["sizes"]), percent(row["change_points"]).replace("%", ""),
                        "{:.2f} ({:.2f} to {:.2f})".format(*row["change_log_t"])] for task, row in found["tasks"].items()])
+    slow = [row for row in rows if int(row["checks_timed_out"])]
+    calm = found["calm"]
+    yield (f"On the busy computer a check of the agent ended on a time limit in {len(slow)} sessions, all large: "
+           f"{sum(row['design'] == analysis.LAYERS for row in slow)} in layers and {sum(row['design'] == analysis.SLICES for row in slow)} in slices. "
+           f"Without the pairs they belong to, {calm['pairs']} remain, also a look back: small {percent(calm['saving']['small'])}, "
+           f"large {percent(calm['saving']['large'])}, change {percent(calm['change_points']).replace('%', '')} points.")
+    yield ""
     yield "Tokens at the large size over the small one: " + ", ".join(f"{name} {factor:.2f}" for name, factor in growth(sessions)) + "."
     yield ""
     for design, name in DESIGN.items():

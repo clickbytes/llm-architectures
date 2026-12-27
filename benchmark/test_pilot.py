@@ -158,11 +158,18 @@ class RecordTests(unittest.TestCase):
 
     def test_table_has_one_line_per_session(self):
         row = dict.fromkeys(pilot.COLUMNS, 1) | dict(task="L1", size="small", design="layered", outside=[], files_opened_before_edit=[],
-                                                     suspicious_tests=[], changed={"A.cs": [3, 1], "tests/test_a.py": [9, 0]},
+                                                     suspicious_tests=[], checks_timed_out=2, changed={"A.cs": [3, 1], "tests/test_a.py": [9, 0]},
                                                      shell=[dict(command="stockroom-test"), dict(command="ls")])
         out = io.StringIO()
         pilot.table([row], out)
-        self.assertTrue(out.getvalue().splitlines()[1].endswith("0,1,3,1,1,0,0,0"))
+        self.assertTrue(out.getvalue().splitlines()[1].endswith("0,1,3,1,1,0,0,0,2"))
+
+    def test_checks_that_ended_on_a_time_limit_are_counted(self):
+        events = [said(1, use("a", "Bash", command="stockroom-test")), got("a", "TimeoutError: timed out\nFAILED (errors=1)", True),
+                  said(2, use("b", "Bash", command="stockroom-test")), got("b", "all passed")]
+        with tempfile.TemporaryDirectory() as scratch:
+            pilot.write(Path(scratch), {"events.jsonl": "".join(json.dumps(e) + "\n" for e in events)})
+            self.assertEqual(pilot.timed_out(Path(scratch)), 1)
 
     def test_an_area_service_holds_the_inventory_only(self):
         for design in pilot.DESIGNS:

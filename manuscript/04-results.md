@@ -21,6 +21,9 @@ established. All tables are in [pilot.md](../analysis/results/pilot.md).
 The rule judges both tasks together. The rows for each task were added after the result was known, and they disagree at the large size. L2 alone
 carries the verdict. The interval of the first row describes the spread between repetitions of these two tasks. It says nothing about a third task.
 
+In 9 large sessions, 3 in layers and 6 in slices, a check of the agent ended on a time limit because the computer was busy. Without the pairs they belong to, 33
+remain, the saving at the large size is -12% (-22% to -2%) and the verdict is the same.
+
 ### 4.2 What slices save in source they lose in the search
 
 ![Characters that reached the agent before its first edit, means over L1 and L2.](../analysis/size-received.png)

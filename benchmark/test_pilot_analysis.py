@@ -10,7 +10,8 @@ def made(effect, *, noise=0.0, seed=3, accepted=lambda *_: True, repetitions=10)
     """Sessions in which slices use `effect[size]` times the tokens of layers."""
     rng = random.Random(seed)
     out = io.StringIO()
-    names = [*pilot.COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "tool_calls", "outside", "suspicious_tests"]
+    names = [*pilot.COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "tool_calls", "outside", "suspicious_tests",
+             "checks_timed_out"]
     writer = csv.DictWriter(out, names)
     writer.writeheader()
     for task in analysis.LOCAL:
@@ -21,7 +22,7 @@ def made(effect, *, noise=0.0, seed=3, accepted=lambda *_: True, repetitions=10)
                     tokens *= 2 ** rng.gauss(0, noise)
                     writer.writerow(dict.fromkeys(names, 1) | dict(
                         run="x", task=task, repetition=repetition, size=size, design=design, input_tokens=round(tokens) - 1000,
-                        output_tokens=1000, context_first=8000, context_at_edit=11000, outside=0, source_sha256=size + design,
+                        output_tokens=1000, context_first=8000, context_at_edit=11000, outside=0, checks_timed_out=0, source_sha256=size + design,
                         accepted=accepted(task, repetition, size, design)))
     out.seek(0)
     return out
@@ -72,6 +73,12 @@ class AnalysisTests(unittest.TestCase):
                                 (.01, .05, "supports that it saves tokens but speaks against a saving that matters"), (-.1, .2, "inconclusive")):
             self.assertEqual(analysis.path_verdict(dict(saving=(0, low, high))), said)
 
+    def test_a_disturbed_session_takes_its_pair_along(self):
+        sessions = analysis.load(made(dict(small=1, large=1)))
+        sessions["L1", 3, "large", analysis.SLICES]["checks_timed_out"] = 1
+        found = analysis.report(sessions, draws=50)
+        self.assertEqual((found["main"]["pairs"], found["calm"]["pairs"]), (20, 19))
+
     def test_t_interval(self):
         for freedom, value in ((6, 2.4469), (10, 2.2281), (38, 2.0244), (120, 1.9799)):
             self.assertAlmostEqual(analysis.quantile(freedom), value, 2)
@@ -109,7 +116,7 @@ class AnalysisTests(unittest.TestCase):
 
     def test_a_session_that_left_its_folder_blocks_the_analysis(self):
         text = made(dict(small=1, large=1)).getvalue().splitlines()
-        text[1] = text[1][:-3] + "1,0"
+        text[1] = text[1][:-5] + "1,0,0"
         with self.assertRaisesRegex(ValueError, "outside"):
             analysis.load(text)
 

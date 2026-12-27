@@ -1,6 +1,6 @@
-# Results of the size and tool series
+# Results of the size, tool and path series
 
-Written by `benchmark/pilot_tables.py`. Do not edit. The method is in [I-0002](../../iterations/I-0002.md) and [I-0003](../../iterations/I-0003.md).
+Written by `benchmark/pilot_tables.py`. Do not edit. The method is in [I-0002](../../iterations/I-0002.md), [I-0003](../../iterations/I-0003.md) and [I-0004](../../iterations/I-0004.md).
 
 ## Size series
 
@@ -25,6 +25,8 @@ Each task alone, all tokens. This table was added after the result was known:
 |---|---|---|---|---|---|
 | L1 | 20 | -2% (-9% to 5%) | 7% (-5% to 18%) | 9 (-7 to 25) | 0.09 (-0.09 to 0.28) |
 | L2 | 20 | 10% (4% to 14%) | -25% (-38% to -11%) | -34 (-50 to -18) | -0.32 (-0.48 to -0.16) |
+
+On the busy computer a check of the agent ended on a time limit in 9 sessions, all large: 3 in layers and 6 in slices. Without the pairs they belong to, 33 remain, also a look back: small 4% (-1% to 8%), large -12% (-22% to -2%), change -16 (-28 to -3) points.
 
 Tokens at the large size over the small one: layers 2.53, slices 2.83.
 
