@@ -254,8 +254,20 @@ internal sealed class Trace
     private List<(string Verb, string Path, List<MethodBase> Entry)> Select(string? route)
     {
         var chosen = Routes.Where(r => route is null || Plain($"{r.Verb} {r.Path}") == Plain(route)).ToList();
-        return chosen.Count > 0 ? chosen : throw new Problem($"no route {route}. Known: {string.Join(", ", Routes.Select(r => $"{r.Verb} {r.Path}".Trim()))}");
+        return chosen.Count > 0 ? chosen : throw new Problem($"no route {route}. {Nearest(route!)}");
     }
+
+    // A large service has thousands of routes, so only those that share most words are named.
+    private string Nearest(string route)
+    {
+        const int shown = 12;
+        var known = Routes.ConvertAll(r => $"{r.Verb} {r.Path}".Trim());
+        if (known.Count <= shown) return $"Known: {string.Join(", ", known)}";
+        var asked = Words(route);
+        return $"Nearest of {known.Count}: {string.Join(", ", known.OrderByDescending(r => Words(r).Intersect(asked).Count()).ThenBy(r => r.Length).Take(shown))}";
+    }
+
+    private static HashSet<string> Words(string route) => [.. Regex.Matches(route.ToLowerInvariant(), @"\w+").Select(m => m.Value)];
 
     // Requirements often write {id} where the source has {id:long}.
     private static string Plain(string route) => Regex.Replace(route.Trim(), @"\{(\w+)[^}]*\}", "{$1}").ToUpperInvariant();
