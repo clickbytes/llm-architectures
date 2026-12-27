@@ -30,6 +30,8 @@ Generated from the question records in `questions/`: where the thinking forks, w
 
 **Status:** proposed · **Needs:** data · [record](questions/Q-0006.md)
 
+**Under way in:** I-0004
+
 **What would close it.** The same tasks on the large slices with one file per feature directly in the folder of its area and short file names, with unchanged contents, against the present slices and layers. A saving of the short paths over the long ones supports naming. No saving in an interval that excludes 10% speaks for placement, or for the way an agent searches.
 
 ## Settled

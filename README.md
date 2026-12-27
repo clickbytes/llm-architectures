@@ -106,9 +106,8 @@ author of the layout rules knew the hypothesis. Token counts come from the clien
   - Direction of its changes: against
 - Under way: [I-0001](iterations/I-0001.md) Validate the experimental harness · running · on the branch `version/0.1`
 - Under way: [I-0003](iterations/I-0003.md) Do navigation tools cut tokens on a large code base? · running · on the branch `version/0.1`
-- Recommended next: [Q-0006](questions/Q-0006.md) Do long paths explain why slices do not save tokens in a large code base?
-  - Needs: data
-  - To be worked on the branch `version/0.2`
+- Under way: [I-0004](iterations/I-0004.md) Do short paths give slices their token saving back? · running · on the branch `version/0.1`
+- No additional question is ready for the project to take up unaided.
 
 ### What stands
 
@@ -129,9 +128,10 @@ No claim is derived yet.
 
 | Needs | Open |
 | --- | --- |
-| data (the project can do these unaided) | Q-0006 Do long paths explain why slices do not save tokens in a large code base?<br>T-0005 Close the measurement gaps found before calibration |
+| data (the project can do these unaided) | T-0005 Close the measurement gaps found before calibration |
 | active I-0001 | Q-0002 Can we measure changes reliably in isolated workspaces? |
 | active I-0003 | Q-0004 Can project tooling that describes and scaffolds features cut the tokens per feature? |
+| active I-0004 | Q-0006 Do long paths explain why slices do not save tokens in a large code base? |
 | author | Q-0003 Can services of this size reveal a 20% token saving?<br>T-0002 Calibrate trial limits and freeze the comparison before paid runs<br>T-0006 Choose client settings and service size before the pilot |
 
 ### Recent versions
