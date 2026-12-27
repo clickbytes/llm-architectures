@@ -416,6 +416,38 @@ def free_port():
     raise RuntimeError("no free port left")
 
 
+def common():
+    """What every card starts with."""
+    return manifest.prompts()["CAL"].rstrip().removesuffix(manifest.CALIBRATION.strip()).rstrip()
+
+
+def references(root, trials):
+    """Solved services of the varied tasks, one area each, made by the generator before the first session."""
+    from benchmark import growth, varied
+    wanted = {(t["catalogue"], t["task"]) for t in trials if "catalogue" in t}
+    drawn = {seed: varied.catalogue(seed) for seed in {seed for seed, _ in wanted}}
+
+    def build(key):
+        folder = root / "references" / key[1]
+        if not (folder / "app/Stockroom.dll").exists():
+            shutil.rmtree(folder, ignore_errors=True)
+            write(folder / "work/source", growth.generate("layered", specified=drawn[key[0]][key[1]].company()))
+            if not publish(folder / "work/source", folder, root):
+                raise RuntimeError(f"the reference of {key[1]} does not build")
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(build, sorted(wanted)))
+
+
+def differs(trial, out, root, name):
+    """Whether the submission answers like the reference of a varied task."""
+    done = subprocess.run([sys.executable, "-B", "-m", "benchmark.varied", "check", "--seed", str(trial["catalogue"]), "--task", trial["task"],
+                           "--app", str(out / "app/Stockroom.dll"), "--reference", str(root / "references" / trial["task"] / "app/Stockroom.dll")],
+                          cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    (out / name).write_text(done.stdout + done.stderr, encoding="utf-8")
+    return done.returncode == 0
+
+
 def judge(module, words, out, name):
     port = free_port()
     done = subprocess.run([sys.executable, "-B", "-m", module, *words, "--port", str(port), "--app", str(out / "app/Stockroom.dll")],
@@ -425,7 +457,7 @@ def judge(module, words, out, name):
     return done.returncode == 0
 
 
-def grade(folder, task, root):
+def grade(folder, task, root, trial=None):
     """Build the submission away from the workspace and grade it twice."""
     out = folder / "grade"
     shutil.rmtree(out, ignore_errors=True)
@@ -435,8 +467,9 @@ def grade(folder, task, root):
     result = dict(built=publish(clean, out, root))
     if result["built"]:
         with ThreadPoolExecutor(2) as pool:
-            jobs = {kind: [pool.submit(judge, *words, out, f"{kind}-{n}.log") for n in (1, 2)] for kind, words in (
-                ("acceptance", ("benchmark.private.acceptance", [task])), ("regression", ("benchmark.baseline", [])))}
+            jobs = {"regression": [pool.submit(judge, "benchmark.baseline", [], out, f"regression-{n}.log") for n in (1, 2)]}
+            jobs["acceptance"] = [pool.submit(differs, trial, out, root, f"acceptance-{n}.log") if trial and "catalogue" in trial else
+                                  pool.submit(judge, "benchmark.private.acceptance", [task], out, f"acceptance-{n}.log") for n in (1, 2)]
         result.update({kind: [job.result() for job in found] for kind, found in jobs.items()})
     result["accepted"] = bool(result["built"] and all(result["acceptance"]) and all(result["regression"]))
     shutil.rmtree(out / "artifacts", ignore_errors=True)
@@ -459,7 +492,7 @@ def regrade(root):
             continue
         shutil.copytree(path.parent / "grade", path.parent / "grade-first")
         verdict = {name: row.get(name) for name in ("built", "acceptance", "regression", "accepted")}
-        row.update(grade(path.parent, row["task"], root), first_grade=verdict)
+        row.update(grade(path.parent, row["task"], root, row), first_grade=verdict)
         path.write_text(json.dumps(row, indent=1), encoding="utf-8")
         yield row
 
@@ -476,7 +509,7 @@ def one(root, trial, files, prompt, budget=TOTAL_DOLLARS):
     row.update(measure(folder, files))
     shutil.rmtree(folder / "workspace" / ".codegraph", ignore_errors=True)
     row["changed"] = changed(files, folder / "workspace")
-    row.update(grade(folder, trial["task"], root))
+    row.update(grade(folder, trial["task"], root, trial))
     shutil.rmtree(folder / "tmp", ignore_errors=True)
     target.write_text(json.dumps(row, indent=1), encoding="utf-8")
     return row
@@ -521,20 +554,21 @@ searches_before_edit characters_before_edit service_seen_before_edit refused low
 
 def table(rows, out):
     writer = csv.writer(out, lineterminator="\n")
+    kinds = ["kind", "group"] if any("group" in row for row in rows) else []  # only varied tasks have them
     writer.writerow([*COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "tool_calls", "outside",
-                     "suspicious_tests", "checks_timed_out", "graded_again"])
+                     "suspicious_tests", "checks_timed_out", "graded_again", *kinds])
     for row in sorted(rows, key=lambda r: (r["task"], r["repetition"], r["size"], r["design"], r.get("arm", ""))):
         code = {name: marks for name, marks in row["changed"].items() if name.endswith(".cs")}
         writer.writerow([row.get(name) for name in COLUMNS] + [
             len(row["files_opened_before_edit"]), len(code), sum(m[0] for m in code.values()), sum(m[1] for m in code.values()),
             sum("stockroom-test" in c["command"] for c in row["shell"]),
             sum(bool(re.search(r"\b(?:stockroom read|codegraph explore)\b", c["command"])) for c in row["shell"]), len(row["outside"]),
-            len(row["suspicious_tests"]), row["checks_timed_out"], int("first_grade" in row)])
+            len(row["suspicious_tests"]), row["checks_timed_out"], int("first_grade" in row), *(row[name] for name in kinds)])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["plan", "tools", "paths", "advice", "calibration", "run", "regrade", "table"])
+    parser.add_argument("action", choices=["plan", "tools", "paths", "advice", "varied", "calibration", "run", "regrade", "table"])
     parser.add_argument("--stockroom", type=Path, help="published stockroom.dll, for the tool arm")
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
@@ -549,8 +583,9 @@ def main():
     if ROOT == root or ROOT in root.parents:
         parser.error("--root must lie outside the checkout")
     global PORTS
-    if args.action in ("plan", "tools", "paths", "advice", "calibration"):
-        print(json.dumps(list(dict(plan=plan, tools=tools, paths=paths, advice=advice, calibration=calibration)[args.action](args.seed)), indent=1))
+    if args.action in ("plan", "tools", "paths", "advice", "varied", "calibration"):
+        from benchmark import varied
+        print(json.dumps(list(dict(plan=plan, tools=tools, paths=paths, advice=advice, varied=varied.plan, calibration=calibration)[args.action](args.seed)), indent=1))
     elif args.action == "table":
         table([dict(row, outside=reached_outside(root / "runs" / row["run"]), checks_timed_out=timed_out(root / "runs" / row["run"]))
                for row in results(root)], sys.stdout)
@@ -567,6 +602,10 @@ def main():
         PORTS = iter(range(args.port, args.port + 12000, 5))
         install(root, args.stockroom)
         texts = manifest.prompts()
+        for seed in {t["catalogue"] for t in trials if "catalogue" in t}:
+            from benchmark import varied
+            texts |= varied.prompts(seed, common())
+        references(root, trials)
         files = {(d, s): sources(d, s, args.commit) for d, s in {(t["design"], t["size"]) for t in trials}}
         with ThreadPoolExecutor(args.jobs) as pool:
             for row in pool.map(lambda t: one(root, t, files[t["design"], t["size"]], told(texts[t["task"]], t),

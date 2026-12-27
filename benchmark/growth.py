@@ -1565,7 +1565,8 @@ class Step:
 
 
 class Area:
-    def __init__(self, text):
+    def __init__(self, text, change=None):
+        """change gets the area after its entities know their fields and rules and before any code is made of them."""
         self.name, _, entities = text.partition(": ")
         self.entities, self.constants, self.shared = [], {}, {}
         known = {}
@@ -1579,6 +1580,8 @@ class Area:
             self.entities.append(entity)
         for entity in self.entities:
             entity.prepare()
+        if change:
+            change(self)
         for entity in self.entities:
             entity.build()
 
