@@ -27,6 +27,12 @@ def percent(found):
     return f"{middle}% ({low}% to {high}%)"
 
 
+def accepted(rows):
+    again = sum(int(row["graded_again"]) for row in rows)
+    note = f", {again} of them graded twice because the service started too slowly the first time" if again else ""
+    return f"{sum(row['accepted'] == 'True' for row in rows)} accepted{note}"
+
+
 def table(head, rows):
     yield ""
     yield "| " + " | ".join(head) + " |"
@@ -59,12 +65,26 @@ def received(folder, prefix, column, key, names):
                    f"{100 * row['share_until_edit']:.0f}%", *(f"{row['characters_' + kind]:,.0f}" for kind in RECEIVED)] for row in rows])
 
 
+def by_task(folder, prefix, size):
+    """What each task alone brought to the agent before its first edit, in thousand characters."""
+    for task in analysis.LOCAL:
+        with (folder / f"{prefix}-steps.csv").open(encoding="utf-8") as steps, (folder / f"{prefix}-sessions.csv").open(encoding="utf-8") as sessions:
+            for row in pilot_steps.report(steps, sessions, (task,)):
+                if row["size"] == size:
+                    counts = [row["characters_" + kind] / 1000 for kind in ("read", "search", "list", "failed")]
+                    yield [task, EVERY[row["design"]], *(f"{n:.1f}" for n in counts), f"{sum(counts):.1f}"]
+
+
 def growth(sessions):
-    """Tokens at the large size over tokens at the small one, geometric mean over tasks and repetitions."""
-    for design, name in DESIGN.items():
-        logs = [math.log(row["tokens"] / sessions[task, repetition, "small", design]["tokens"])
-                for (task, repetition, size, where), row in sessions.items() if size == "large" and where == design and task in analysis.LOCAL]
-        yield name, math.exp(statistics.fmean(logs))
+    """A session of a larger size over that of the small one, geometric mean over the shared repetitions, both tasks weighted equally."""
+    for size in ("area", "large"):
+        for design, name in DESIGN.items():
+            made = []
+            for measure in ("tokens", "requests", "dollars"):
+                logs = {task: [math.log(row[measure] / sessions[task, repetition, "small", design][measure])
+                               for (t, repetition, s, d), row in sessions.items() if (t, s, d) == (task, size, design)] for task in analysis.LOCAL}
+                made.append(math.exp(statistics.fmean(map(statistics.fmean, logs.values()))))
+            yield [size, name, sum(map(len, logs.values())), *(f"{factor:.2f}" for factor in made)]
 
 
 def size_series(folder, draws):
@@ -77,7 +97,7 @@ def size_series(folder, draws):
     yield "## Size series"
     yield ""
     yield (f"{len(rows)} sessions, {sum(float(row['dollars']) for row in rows):.2f} USD at list prices, "
-           f"{sum(row['accepted'] == 'True' for row in rows)} accepted. Local tasks L1 and L2. Intervals of 95%.")
+           f"{accepted(rows)}. Local tasks L1 and L2. Intervals of 95%.")
     yield from changes([main, *(row for row in found["measures"] if row)], "small", "large")
     log, t = main["change_log"], main["change_log_t"]
     yield f"Change of the log ratio, tokens: {log[0]:.3f}, bootstrap {log[1]:.3f} to {log[2]:.3f}, t interval {t[1]:.3f} to {t[2]:.3f}."
@@ -95,8 +115,8 @@ def size_series(folder, draws):
            f"Without the pairs they belong to, {calm['pairs']} remain, also a look back: small {percent(calm['saving']['small'])}, "
            f"large {percent(calm['saving']['large'])}, change {percent(calm['change_points']).replace('%', '')} points.")
     yield ""
-    yield "Tokens at the large size over the small one: " + ", ".join(f"{name} {factor:.2f}" for name, factor in growth(sessions)) + "."
-    yield ""
+    yield "The same tasks at a larger size over the small one, as factors:"
+    yield from table(["Size", "Design", "Sessions", "Tokens", "Requests", "List price"], growth(sessions))
     for design, name in DESIGN.items():
         seen = [float(row["service_seen_before_edit"]) for row in rows
                 if row["size"] == "small" and row["design"] == design and row["task"] in analysis.LOCAL and row["service_seen_before_edit"]]
@@ -112,6 +132,8 @@ def size_series(folder, draws):
     yield from cells(found["cells"], "Size", {})
     yield "What the input consists of, means over L1 and L2. The kinds count what reached the agent before its first edit:"
     yield from received(folder, "size", "Size", "size", {})
+    yield "The same characters for each task alone at the large size, in thousands:"
+    yield from table(["Task", "Design", "Source", "Search results", "File lists", "Refusals and errors", "Together"], by_task(folder, "size", "large"))
 
 
 def tool_series(folder, draws):
@@ -122,7 +144,7 @@ def tool_series(folder, draws):
     yield "## Tool series, large services only"
     yield ""
     yield (f"{len(rows)} sessions, {sum(float(row['dollars']) for row in rows):.2f} USD at list prices, "
-           f"{sum(row['accepted'] == 'True' for row in rows)} accepted. Saving against sessions without a tool.")
+           f"{accepted(rows)}. Saving against sessions without a tool.")
     yield from table(["Tool", "Measure", "Designs", "Pairs", "Saving of the tool"],
                      [[ARMS[row["arm"]], MEASURE[row["measure"]], " and ".join(DESIGN[d] for d in row["designs"]), row["pairs"], percent(row["saving"])]
                       for row in found["gains"] if row])
@@ -150,7 +172,7 @@ def path_series(folder, draws):
     yield "## Path series, large services only"
     yield ""
     yield (f"{len(rows)} sessions, {sum(float(row['dollars']) for row in rows):.2f} USD at list prices, "
-           f"{sum(row['accepted'] == 'True' for row in rows)} accepted. All tokens, intervals of 95%.")
+           f"{accepted(rows)}. All tokens, intervals of 95%.")
     yield from table(["Comparison", "Tasks", "Pairs", "Saving"],
                      [[f"{EVERY[row['ours']]} over {EVERY[row['theirs']]}", " and ".join(row["tasks"]), row["pairs"], percent(row["saving"])]
                       for row in found["main"] if row])

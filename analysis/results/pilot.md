@@ -4,7 +4,7 @@ Written by `benchmark/pilot_tables.py`. Do not edit. The method is in [I-0002](.
 
 ## Size series
 
-232 sessions, 21.58 USD at list prices, 231 accepted. Local tasks L1 and L2. Intervals of 95%.
+232 sessions, 21.58 USD at list prices, 232 accepted, 1 of them graded twice because the service started too slowly the first time. Local tasks L1 and L2. Intervals of 95%.
 
 | Measure | Pairs | Saving of slices, small | Saving of slices, large | Change in points |
 |---|---|---|---|---|
@@ -28,7 +28,14 @@ Each task alone, all tokens. This table was added after the result was known:
 
 On the busy computer a check of the agent ended on a time limit in 9 sessions, all large: 3 in layers and 6 in slices. Without the pairs they belong to, 33 remain, also a look back: small 4% (-1% to 8%), large -12% (-22% to -2%), change -16 (-28 to -3) points.
 
-Tokens at the large size over the small one: layers 2.53, slices 2.83.
+The same tasks at a larger size over the small one, as factors:
+
+| Size | Design | Sessions | Tokens | Requests | List price |
+|---|---|---|---|---|---|
+| area | layers | 12 | 1.38 | 1.12 | 1.28 |
+| area | slices | 12 | 1.64 | 1.33 | 1.35 |
+| large | layers | 40 | 2.53 | 1.57 | 1.95 |
+| large | slices | 40 | 2.83 | 1.65 | 2.12 |
 
 Median share of the small service read before the first edit, layers: 56% of 40 sessions.
 Median share of the small service read before the first edit, slices: 76% of 40 sessions.
@@ -74,7 +81,7 @@ Means per cell:
 | L2 | large | slices | 20 of 20 | 177,459 | 8.8 | 5.5 | 2.5 | 3,647 | 0.111 | 127 |
 | L2 | small | layers | 20 of 20 | 61,727 | 5.7 | 3.0 | 3.5 | 2,718 | 0.047 | 38 |
 | L2 | small | slices | 20 of 20 | 56,117 | 5.2 | 2.8 | 3.2 | 2,634 | 0.045 | 38 |
-| S1 | large | layers | 2 of 3 | 182,742 | 9.3 | 7.0 | 8.3 | 7,643 | 0.168 | 220 |
+| S1 | large | layers | 3 of 3 | 182,742 | 9.3 | 7.0 | 8.3 | 7,643 | 0.168 | 220 |
 | S1 | large | slices | 3 of 3 | 175,193 | 8.7 | 6.7 | 6.7 | 7,398 | 0.169 | 271 |
 | S1 | small | layers | 3 of 3 | 66,070 | 5.0 | 3.0 | 11.7 | 6,979 | 0.104 | 91 |
 | S1 | small | slices | 3 of 3 | 66,612 | 5.3 | 3.3 | 6.7 | 6,136 | 0.092 | 80 |
@@ -93,3 +100,12 @@ What the input consists of, means over L1 and L2. The kinds count what reached t
 | large | slices | 168,481 | 72,865 | 95,615 | 52% | 9,883 | 14,018 | 6,203 | 0 | 1,735 |
 | small | layers | 59,789 | 45,591 | 14,198 | 46% | 438 | 148 | 4,585 | 0 | 672 |
 | small | slices | 57,608 | 44,168 | 13,440 | 47% | 336 | 131 | 4,947 | 0 | 600 |
+
+The same characters for each task alone at the large size, in thousands:
+
+| Task | Design | Source | Search results | File lists | Refusals and errors | Together |
+|---|---|---|---|---|---|---|
+| L1 | layers | 16.6 | 11.3 | 4.9 | 2.7 | 35.4 |
+| L1 | slices | 4.9 | 12.9 | 10.3 | 1.8 | 29.8 |
+| L2 | layers | 10.6 | 9.9 | 3.7 | 2.3 | 26.5 |
+| L2 | slices | 7.5 | 15.1 | 9.5 | 1.7 | 33.8 |

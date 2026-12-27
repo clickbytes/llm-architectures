@@ -437,6 +437,25 @@ def grade(folder, task, root):
     return result
 
 
+def slow_grade(folder):
+    """Whether the grader gave up because the service had not started, which says nothing about the solution."""
+    logs = [path.read_text(encoding="utf-8", errors="replace") for path in sorted((folder / "grade").glob("*-?.log"))]
+    return any("in wait_until_ready" in text and "TimeoutError" in text.splitlines()[-1] for text in logs if text)
+
+
+def regrade(root):
+    """Grade again what failed only because the service started too slowly, whatever the design. The first verdict stays in the record."""
+    for path in sorted((root / "runs").glob("*/result.json")):
+        row = json.loads(path.read_text(encoding="utf-8"))
+        if row["accepted"] or not slow_grade(path.parent):
+            continue
+        shutil.copytree(path.parent / "grade", path.parent / "grade-first")
+        verdict = {name: row.get(name) for name in ("built", "acceptance", "regression", "accepted")}
+        row.update(grade(path.parent, row["task"], root), first_grade=verdict)
+        path.write_text(json.dumps(row, indent=1), encoding="utf-8")
+        yield row
+
+
 def one(root, trial, files, prompt, budget=TOTAL_DOLLARS):
     folder = root / "runs" / trial["run"]
     target = folder / "result.json"
@@ -495,19 +514,19 @@ searches_before_edit characters_before_edit service_seen_before_edit refused low
 def table(rows, out):
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow([*COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "tool_calls", "outside",
-                     "suspicious_tests", "checks_timed_out"])
+                     "suspicious_tests", "checks_timed_out", "graded_again"])
     for row in sorted(rows, key=lambda r: (r["task"], r["repetition"], r["size"], r["design"], r.get("arm", ""))):
         code = {name: marks for name, marks in row["changed"].items() if name.endswith(".cs")}
         writer.writerow([row.get(name) for name in COLUMNS] + [
             len(row["files_opened_before_edit"]), len(code), sum(m[0] for m in code.values()), sum(m[1] for m in code.values()),
             sum("stockroom-test" in c["command"] for c in row["shell"]),
             sum(bool(re.search(r"\b(?:stockroom read|codegraph explore)\b", c["command"])) for c in row["shell"]), len(row["outside"]),
-            len(row["suspicious_tests"]), row["checks_timed_out"]])
+            len(row["suspicious_tests"]), row["checks_timed_out"], int("first_grade" in row)])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["plan", "tools", "paths", "calibration", "run", "table"])
+    parser.add_argument("action", choices=["plan", "tools", "paths", "calibration", "run", "regrade", "table"])
     parser.add_argument("--stockroom", type=Path, help="published stockroom.dll, for the tool arm")
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
@@ -521,18 +540,22 @@ def main():
     root = args.root.resolve()
     if ROOT == root or ROOT in root.parents:
         parser.error("--root must lie outside the checkout")
+    global PORTS
     if args.action in ("plan", "tools", "paths", "calibration"):
         print(json.dumps(list(dict(plan=plan, tools=tools, paths=paths, calibration=calibration)[args.action](args.seed)), indent=1))
     elif args.action == "table":
         table([dict(row, outside=reached_outside(root / "runs" / row["run"]), checks_timed_out=timed_out(root / "runs" / row["run"]))
                for row in results(root)], sys.stdout)
+    elif args.action == "regrade":
+        PORTS = iter(range(args.port, args.port + 12000, 5))
+        for row in regrade(root):
+            print(brief(row), f"first={row['first_grade']}", flush=True)
     else:
         trials = json.loads(args.plan.read_text(encoding="utf-8"))
         if args.only:
             trials = [t for t in trials if {t["size"], t["design"]} & set(args.only)]
         if any(t.get("arm") == "stockroom" for t in trials) and not args.stockroom:
             parser.error("the arm stockroom needs --stockroom")
-        global PORTS
         PORTS = iter(range(args.port, args.port + 12000, 5))
         install(root, args.stockroom)
         texts = manifest.prompts()

@@ -1,7 +1,7 @@
 ## 5. Limits
 
-*One agent.* One client, one model and one effort level. Another model may search in another way, and how the agent
-searches decides most of the cost.
+*One agent.* One client, one model and one effort level. Another model may search in another way, and the way an agent
+searches decides much of what it receives.
 
 *Names and placement together.* The two designs differ in placement and in the length of their paths. This series cannot separate them.
 
@@ -15,8 +15,8 @@ the route finds the entry point. A ticket in the language of the business, witho
 *No guide to the code.* Real repositories often tell an agent where things are. These sessions had no such file.
 
 *The host.* Sessions ran on a Windows computer that was busy with other sessions, so durations are rough. Usage
-comes from the client's own log. The client may read only its working directory. Every session tried to read the script behind
-`stockroom-test` or to run a shell loop, and was refused, usually once.
+comes from the client's own log. The client may read only its working directory. Every session had at least one
+refused or failed command, 192 of 232 exactly one. The client cuts long output, which happened in 23 of 40 large layered sessions and in 12 of 40 sliced ones and may have helped layers.
 
-*What a token is worth.* The measure counts each token once, although repeated input costs a tenth of new input at list prices.
-The table therefore shows the price as well.
+*What a token is worth.* The measure gives every token the same weight, although repeated input costs a twentieth of new input at list prices and output five times as much.
+The table in 4.1 therefore shows the price as well.

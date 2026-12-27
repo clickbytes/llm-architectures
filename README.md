@@ -6,7 +6,7 @@
 A small, preregistered experiment. A real coding agent gets the same tasks on the same C# service, built in two designs and
 at several sizes. Forecasts and the decision rule are committed before the sessions, and failed forecasts stay in the record.
 
-> **So far:** no. On this service and with this agent, slices save source but not tokens, and growth does not change that in their favor.
+> **So far:** not shown. Over two tasks, slices used about as many tokens as layers at both sizes. With growth they lost ground on one task, and the other is undecided.
 > One agent, two short tasks and generated code are a start and no verdict on architectures.
 
 [Paper](build/paper.md) · [Forecasts and rule](iterations/I-0002.md) · [Tables](analysis/results/pilot.md) · [Method of the large services](benchmark/LARGE.md) · [Open questions](OPEN_QUESTIONS.md)
@@ -38,21 +38,21 @@ For each fixed coding agent configuration, organizing Stockroom by vertical slic
 
 ![Files opened by following names, and text returned by one broad search, for layers and slices at three sizes](analysis/size-reader.png)
 
-*No model is involved here. Left: what a reader opens who starts at the route of the task and follows names. Files in layers grow with their
-area, a slice does not. Right: what comes back from a search for one common word. That grows with the whole code base, and more in slices, which
+*No model is involved here. Left: what a reader opens who starts at the route of the task and follows names. That grows several times in layers and
+little in slices. Right: what comes back from a search for one common word. That grows with the whole code base, and more in slices, which
 repeat the name of a feature in folder, file and type. Which side wins depends on how an agent finds its way.*
 
 ## Results
 
-**Slices did not win, and a larger code base did not help them.** On the small service they used slightly fewer tokens, on the large one slightly more. The fixed
-rule reads this as speaking against an advantage that grows with size. The forecast had said the opposite, so it failed.
+**No clear difference at either size.** The estimate is slightly in favor of slices on the small service and slightly against them on the large one. The fixed
+rule reads this as speaking against an advantage that grows with size and matters. The forecast had expected such an advantage, so it failed.
 
 ![Every session as a mark, with geometric means, for two tasks, three sizes and both designs](analysis/size-tokens.png)
 
 *Each mark is one session. Lines and numbers are geometric means. The two tasks disagree on the large service, so the average of both hides more than it shows.*
 
-**What slices save in source, they lose in the search.** On the large service the agent did read less than half as much source in slices. But it also received longer
-lists of files and more search results, and that used the saving up.
+**Slices saved source and brought more search output.** On the large service the agent did read less than half as much source in slices. But it also received longer
+lists of files and more search results. On one task that used up the saving, on the other it did not.
 
 ![What reached the agent before its first edit, by kind, for both designs at three sizes](analysis/size-received.png)
 
@@ -62,10 +62,10 @@ lists of files and more search results, and that used the saving up.
 
 *Left of zero means that slices cost more. Durations come from a loaded computer and are no evidence.*
 
-**It may be the names and not the architecture.** Slices repeat the name of a feature in folder and file, so their paths are far longer, and the agent pays for every path it is
-shown. A reviewer estimates that this alone could explain the difference. That is an [open question](questions/Q-0006.md) and the next experiment.
+**It may be the names and not the architecture.** Slices repeat the name of a feature in folder and file, so their paths are longer, and the agent pays for every path it is
+shown. An estimate after the fact says that this could account for the difference. It is an [open question](questions/Q-0006.md) with [an experiment of its own](iterations/I-0004.md), which is running.
 
-All numbers are in the [tables](analysis/results/pilot.md), the outcome of every forecast is in [the record of the run](iterations/I-0002.md#result). A second series with navigation tools is running.
+All numbers are in the [tables](analysis/results/pilot.md), the outcome of every forecast is in [the record of the run](iterations/I-0002.md#result). A series with [navigation tools](iterations/I-0003.md) is running too.
 
 ## Method
 
@@ -91,7 +91,7 @@ flowchart LR
 
 ## Limits
 
-One agent and one model. The large services come from a generator, so they are more regular than code grown over years. The tasks name the route they concern. The
+AI models wrote the code, the analysis and the text under the author's direction, and separate instances reviewed them. No person has checked the analysis independently. One agent and one model. The large services come from a generator, so they are more regular than code grown over years. The tasks name the route they concern. The
 author of the layout rules knew the hypothesis. Token counts come from the client's own log.
 
 ## State of the research
@@ -140,16 +140,17 @@ No version has been released yet.
 
 ## Reproduce it
 
-Every number has a row in the [analysis guide](analysis/README.md) with its script, inputs and command. The analysis runs offline from the repository root:
+The tables and figures have a row in the [analysis guide](analysis/README.md) with script, inputs and command. The analysis runs offline from the repository root:
 
 ```sh
 python build.py --check                                                 # records and generated files agree
 python -m unittest discover -s benchmark                                # tests of generator, runner and analysis
-python -m benchmark.growth --help                                       # writes the large services
-python -m benchmark.pilot_reader                                        # numbers behind the figure above
+python -B -m benchmark.pilot_tables analysis/results                    # every table of the results, from the sessions
+python -B -m benchmark.pilot_reader                                     # numbers behind the first figure
+python -B -m benchmark.growth --help                                    # how to write the large services
 ```
 
-New sessions need Claude Code and its login. `python -m benchmark.pilot --help` describes the runner.
+New sessions need Windows, Claude Code and its login. The hidden acceptance tests and the recordings of the sessions are not published, so a new series needs graders of its own. `python -m benchmark.pilot --help` describes the runner.
 
 ## Find your way
 

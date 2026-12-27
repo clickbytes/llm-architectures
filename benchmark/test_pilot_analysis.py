@@ -11,7 +11,7 @@ def made(effect, *, noise=0.0, seed=3, accepted=lambda *_: True, repetitions=10)
     rng = random.Random(seed)
     out = io.StringIO()
     names = [*pilot.COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "tool_calls", "outside", "suspicious_tests",
-             "checks_timed_out"]
+             "checks_timed_out", "graded_again"]
     writer = csv.DictWriter(out, names)
     writer.writeheader()
     for task in analysis.LOCAL:
@@ -22,7 +22,7 @@ def made(effect, *, noise=0.0, seed=3, accepted=lambda *_: True, repetitions=10)
                     tokens *= 2 ** rng.gauss(0, noise)
                     writer.writerow(dict.fromkeys(names, 1) | dict(
                         run="x", task=task, repetition=repetition, size=size, design=design, input_tokens=round(tokens) - 1000,
-                        output_tokens=1000, context_first=8000, context_at_edit=11000, outside=0, checks_timed_out=0, source_sha256=size + design,
+                        output_tokens=1000, context_first=8000, context_at_edit=11000, outside=0, checks_timed_out=0, graded_again=0, source_sha256=size + design,
                         accepted=accepted(task, repetition, size, design)))
     out.seek(0)
     return out
@@ -116,7 +116,7 @@ class AnalysisTests(unittest.TestCase):
 
     def test_a_session_that_left_its_folder_blocks_the_analysis(self):
         text = made(dict(small=1, large=1)).getvalue().splitlines()
-        text[1] = text[1][:-5] + "1,0,0"
+        text[1] = text[1][:-7] + "1,0,0,0"
         with self.assertRaisesRegex(ValueError, "outside"):
             analysis.load(text)
 

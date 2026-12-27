@@ -61,7 +61,7 @@ Measured on the output of `growth.py` as committed in f7debe4, before the first 
 
 | | Layers | Slices |
 |---|---|---|
-| Lines of C# | 101,406 | 120,594 |
+| Lines, the ten of the project file included | 101,406 | 120,594 |
 | Characters | 4,628,725 | 5,497,419 |
 | Files | 1,172 | 4,441 |
 | Median and longest service, lines | 134 and 189 | |

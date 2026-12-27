@@ -162,7 +162,18 @@ class RecordTests(unittest.TestCase):
                                                      shell=[dict(command="stockroom-test"), dict(command="ls")])
         out = io.StringIO()
         pilot.table([row], out)
-        self.assertTrue(out.getvalue().splitlines()[1].endswith("0,1,3,1,1,0,0,0,2"))
+        self.assertTrue(out.getvalue().splitlines()[1].endswith("0,1,3,1,1,0,0,0,2,0"))
+
+    def test_only_a_slow_start_is_graded_again(self):
+        slow = "  File \"baseline.py\", line 1, in wait_until_ready\nTimeoutError: timed out\n"
+        for name, log, again in (("aa", slow, True), ("bb", "in wait_until_ready\nAssertionError: 404\n", False), ("cc", "in check\nTimeoutError: timed out\n", False)):
+            with tempfile.TemporaryDirectory() as scratch, mock.patch.object(pilot, "grade", return_value=dict(accepted=True)) as graded:
+                pilot.write(Path(scratch) / "runs" / name, {"grade/regression-1.log": log, "result.json": json.dumps(dict(task="L1", accepted=False))})
+                rows = list(pilot.regrade(Path(scratch)))
+                self.assertEqual((len(rows), graded.called), (int(again),) * 2)
+                if again:
+                    self.assertFalse(rows[0]["first_grade"]["accepted"])
+                    self.assertTrue((Path(scratch) / "runs" / name / "grade-first/regression-1.log").exists())
 
     def test_checks_that_ended_on_a_time_limit_are_counted(self):
         events = [said(1, use("a", "Bash", command="stockroom-test")), got("a", "TimeoutError: timed out\nFAILED (errors=1)", True),

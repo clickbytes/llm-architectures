@@ -43,8 +43,8 @@ def steps(folder):
     return rows
 
 
-def report(step_lines, session_lines):
-    """Means per arm, size and design over local tasks: tokens by origin and characters received before the first edit."""
+def report(step_lines, session_lines, tasks=("L1", "L2")):
+    """Means per arm, size and design over the given tasks: tokens by origin and characters received before the first edit."""
     sessions = {row["run"]: row for row in csv.DictReader(session_lines)}
     found = defaultdict(list)
     for row in csv.DictReader(step_lines):
@@ -52,7 +52,7 @@ def report(step_lines, session_lines):
     cells = defaultdict(list)
     for run, rows in found.items():
         told = sessions[run]
-        if told["task"] not in ("L1", "L2"):
+        if told["task"] not in tasks:
             continue
         before = int(told["requests_before_edit"] or len(rows))
         early, first = rows[:before], rows[0]["context"]
