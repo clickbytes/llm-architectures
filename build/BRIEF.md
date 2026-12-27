@@ -11,7 +11,7 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | Claims | 7: 1 assumed, 6 checked |
 | Questions | 3 open or proposed, of 8 |
 | Decisions | 4 in force, 1 superseded |
-| Iterations | 6: 1 planned, 2 running, 3 closed |
+| Iterations | 7: 1 planned, 3 running, 3 closed |
 | Sources | 14: 1 abstract, 13 extract |
 | Open tasks | 3, of which 2 are blocked or need outside input |
 | Changes, by the way each cut | 6 against, 2 for, 5 neutral |
@@ -36,13 +36,14 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | --- | --- | --- | --- | --- |
 | [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
 | [Q-0007](../questions/Q-0007.md) | Is it the route reader that saves tokens, or already the advice to look for the exact route? | proposed | active · I-0005 | The same tasks on the large services with three arms: no advice, two lines that ask for a search of the exact route, and `stockroom read`. The advice explains the saving if it comes within 10 points of the tool. The too… |
-| [Q-0008](../questions/Q-0008.md) | Does the choice between layers and slices matter for varied tasks that name no route? | proposed | active · I-0006 | Many tasks with one session per design instead of many repetitions of two. The task is the unit of the comparison. A saving of slices on local tasks needs an interval above zero, the lack of one that matters an interval… |
+| [Q-0008](../questions/Q-0008.md) | Does the choice between layers and slices matter for varied tasks that name no route? | proposed | active · I-0006, I-0007 | Many tasks with one session per design instead of many repetitions of two. The task is the unit of the comparison. A saving of slices on local tasks needs an interval above zero, the lack of one that matters an interval… |
 
 ## Iterations under way
 
 - [I-0001](../iterations/I-0001.md) · running · Validate the experimental harness · on Q-0002
 - [I-0005](../iterations/I-0005.md) · planned · Does the advice to look for the exact route do what the route reader does? · on Q-0007
 - [I-0006](../iterations/I-0006.md) · running · Do varied tasks in business language change the comparison of layers and slices? · on Q-0008
+- [I-0007](../iterations/I-0007.md) · running · Does a second agent from another vendor see the same difference between layers and slices? · on Q-0008
 
 ## Blocked tasks and tasks needing outside input
 

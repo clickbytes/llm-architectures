@@ -24,7 +24,7 @@ Generated from the question records in `questions/`: where the thinking forks, w
 
 **Status:** proposed · **Needs:** data · [record](questions/Q-0008.md)
 
-**Under way in:** I-0006
+**Under way in:** I-0006, I-0007
 
 **What would close it.** Many tasks with one session per design instead of many repetitions of two. The task is the unit of the comparison. A saving of slices on local tasks needs an interval above zero, the lack of one that matters an interval below 10 points. The same tasks with an agent and a model of another vendor show whether the answer belongs to one product.
 
