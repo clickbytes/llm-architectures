@@ -6,8 +6,11 @@ every design. Every request sends the overhead H again and the whole history so 
 Readers:
   follow  searches for the route, opens its file, then opens in one step every file that declares a
           type named by the last step. It stops when no name is new.
-  stop    does the same and stops once every file that the reference patch edits is open. It
-          knows when to stop, which an agent does not, so it bounds what following names can cost.
+  hit     does the same, but the line that the search printed counts as read, so the types it names
+          open together with the route's file.
+  single  opens the files of follow one per step.
+  *_stop  do the same and stop once every file that the reference patch edits is open. They
+          know when to stop, which an agent does not.
   whole   opens every C# file in one step.
   list    lists the files in one step and opens all in the next.
   tool    asks `stockroom read` for the route and for `startup` in one step.
@@ -39,8 +42,11 @@ def implementers(found, code):
             if found & set(re.findall(r"\w+", header.partition(":")[2]))}
 
 
-def follow(files, path, edited=None):
-    """Return the files opened in each step after the search. Stop early once every edited file is open."""
+def follow(files, path, edited=None, hit=False):
+    """Return the files opened in each step after the search. Stop early once every edited file is open.
+
+    With hit, the first step also opens the files of the types that the matching statement names.
+    """
     code, declared = tooling.csharp(files), tooling.types(files)
     statements, wanted = {}, tooling.literal(path)
     while wanted and not statements:
@@ -55,6 +61,11 @@ def follow(files, path, edited=None):
     # The route file may map other routes, so only the matching statement leads on.
     known = names(" ".join(statements.values()), declared)
     known |= implementers(known, code)
+    if hit:
+        named = {f for t in known for f in declared[t]} - opened
+        opened |= named
+        steps = [sorted(opened)]
+        known |= {n for f in named for n in names(code[f], declared)}
     while edited is None or not edited <= opened:
         # Types in files that are already open cost no request, but their names lead on.
         while True:
@@ -88,8 +99,12 @@ def readings(files, path, edited, count, tool=None):
     edited = edited & set(code)  # a patch can also add files
     size = {name: count(text) for name, text in code.items()}
     hits = count(tooling.guided(files, path)[0])
-    found = {reader: [hits] + [sum(size[f] for f in step) for step in follow(files, path, goal)]
-             for reader, goal in (("follow", None), ("stop", edited))}
+    found = {}
+    for end, goal in (("", None), ("_stop", edited)):
+        steps = follow(files, path, goal)
+        for reader, way in (("follow", steps), ("hit", follow(files, path, goal, hit=True)),
+                            ("single", [[f] for step in steps for f in step])):
+            found[reader + end] = [hits] + [sum(size[f] for f in step) for step in way]
     found["whole"] = [sum(size.values())]
     found["list"] = [count("".join(f"{name}\n" for name in sorted(code))), sum(size.values())]
     if tool is not None:
@@ -117,7 +132,7 @@ def report(args):
     cards, common = tooling.cards((tooling.ROOT / "benchmark/tasks.md").read_text(encoding="utf-8"))
     edited = json.loads(args.edited.read_text(encoding="utf-8"))
     services = {design: tooling.committed(args.commit, design) for design in edited}
-    routes = {key: tooling.route(card["card"], common) for key, card in cards.items()}
+    routes = {key: tooling.queries(card, common)["route"].split() for key, card in cards.items()}
 
     def cell(design, key, copies):
         files, (verb, path), printed = services[design], routes[key], None
@@ -141,7 +156,8 @@ def report(args):
                 bills = {design: {reader: sum(total(overhead, cells[design, key, copies][reader], work) for key in LOCAL)
                                   for reader in cells[design, "L1", copies]} for design in edited}
                 # Source S read at once costs S in each later request, so its price is linear in S.
-                even = {d: round((bills[d]["follow"] / len(LOCAL) - total(overhead, [0], work)) / work) for d in edited}
+                even = {d: {r: round((bills[d][r] / len(LOCAL) - total(overhead, [0], work)) / work)
+                            for r in ("follow", "hit")} for d in edited}
                 yield dict(table="session", copies=copies, client=client, work=work, service_worth_searching=even,
                            tokens={d: {r: b // len(LOCAL) for r, b in bill.items()} for d, bill in bills.items()},
                            slices_save_pct={r: round(100 * (1 - bills["vertical-slice"][r] / b), 1)

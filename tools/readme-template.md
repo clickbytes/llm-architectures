@@ -18,8 +18,9 @@ need the calibration runs.
 **What the preparation suggests, without a model.** Besides the task, each request of
 Claude Code or Codex carries [more tokens](benchmark/OVERHEAD.md) than the whole source of any
 of these services. So the number of requests can matter more than the amount of source. A
-reader who follows names from file to file needs [two steps fewer in slices](benchmark/NAVIGATION.md)
-than in layers. A reader who opens everything at once needs none, and then the designs hardly differ.
+reader who follows names from file to file needs [fewer steps in slices](benchmark/NAVIGATION.md)
+than in layers. For one who opens everything at once, the designs hardly differ. How agents
+read is therefore the first thing to observe.
 
 | Start here | What to look for |
 |---|---|
