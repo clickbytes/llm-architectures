@@ -27,17 +27,18 @@ whose sandbox setting added about 140 tokens.
 * Claude Code reaches 4.4k to 5.0k. That is below the limit for layers that are read
   whole while slices are read in part, and far below the 12.1k of
   [D-0004](../decisions/D-0004.md).
-* Codex by default reaches 12.6k, or 12.1k plain. It sits on the limit of D-0004, so
-  it settles nothing by itself. Pinned it reaches 9.1k, or 8.8k plain, below that limit
+* Codex by default reaches 12,624, or 12,079 plain, against the limit of 12,074. It exceeds the
+  limit either way, plain by five tokens only, so the rule asks for larger services. Pinned it reaches 9.1k, or 8.8k plain, below that limit
   but above the one for a single reading.
 
-The pins were chosen before anything was measured. For one client or both they switch off
+The pins for [Claude Code](pins/claude-code.env) and [Codex](pins/codex.toml) were chosen
+before anything was measured. The files leave out the address of the stand-in. For one client or both they switch off
 updates, telemetry, feature flags, memory, automatic compaction, web search, plugins, hooks,
 background tasks and subagents. Using them moves Codex from the limit to below it.
 
 The forecast in [I-0001](../iterations/I-0001.md), committed at 984a921, was wrong for
 Claude Code (8k to 20k) and right for Codex (5k to 15k). It expected both clients above
-4.6k: Codex is, Claude Code only by default and with the prompt added. As expected, at
+4.6k: Codex is, Claude Code only by default, and Opus 5.6 there only with the prompt added. As expected, at
 least one client, Codex, exceeds the limit for unequal reading.
 
 ## Later requests

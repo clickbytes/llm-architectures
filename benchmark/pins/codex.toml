@@ -1,0 +1,18 @@
+check_for_update_on_startup = false
+web_search = "disabled"
+
+[analytics]
+enabled = false
+
+[otel]
+metrics_exporter = "none"
+
+[agents]
+enabled = false
+
+[features]
+apps = false
+plugins = false
+goals = false
+memories = false
+hooks = false
