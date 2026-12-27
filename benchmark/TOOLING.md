@@ -173,6 +173,9 @@ One service, one author, six cards, and edited files from one reference patch ea
 Numbered, the services hold 1,555 to 2,416 tokens and one query exceeds its service.
 In cl100k_base the same five queries exceed theirs. Logs come from Windows. An agent
 may ask better questions, ask twice or ignore the tool. Only a tool series can show a saving.
+The command changed after this comparison, in 7f129a2 and 02558d4. For the four services `read` prints
+the same source per route, but each file now has its line ranges in the header. That adds 33 to 83
+tokens per route, 7% to 14%, so the counts above are too low for the present version.
 
 ## Reproduction
 

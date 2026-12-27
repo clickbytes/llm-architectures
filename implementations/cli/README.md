@@ -46,6 +46,7 @@ A handler has to read its rows before it returns. A reply body that still reads 
 `create` runs `check` and takes the change back if that fails. Commands with the same build
 directory take turns. Run the command in the directory of `Stockroom.csproj`. `STOCKROOM_BUILD` moves its build output out of the
 system's temporary directory. `STOCKROOM_RESTORE` replaces the package sources.
+Git Bash on Windows rewrites arguments that start with `/`. Set `MSYS_NO_PATHCONV=1` there.
 
 Publish the tool and run its tests against a copy of the service:
 
