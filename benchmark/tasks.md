@@ -20,7 +20,7 @@ Unknown stock returns 404, malformed input 400 and insufficient stock 409.
 Rejected operations leave inventory and history unchanged. Every test starts
 from an isolated database. Use the existing transaction conventions. State
 survives a restart. Completing an unknown reservation returns 404 and an already
-completed one 409. Databases from earlier versions need no upgrade.
+completed one 409. You need not support databases created by earlier versions.
 
 ## L1 — History filter
 
