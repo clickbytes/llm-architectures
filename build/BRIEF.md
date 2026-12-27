@@ -9,9 +9,9 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | | |
 | --- | --- |
 | Claims | 6: 1 assumed, 5 checked |
-| Questions | 3 open or proposed, of 7 |
+| Questions | 4 open or proposed, of 8 |
 | Decisions | 4 in force, 1 superseded |
-| Iterations | 5: 3 running, 2 closed |
+| Iterations | 6: 4 running, 2 closed |
 | Sources | 14: 1 abstract, 13 extract |
 | Open tasks | 3, of which 2 are blocked or need outside input |
 | Changes, by the way each cut | 5 against, 2 for, 4 neutral |
@@ -36,12 +36,14 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
 | [Q-0006](../questions/Q-0006.md) | Do long paths explain why slices do not save tokens in a large code base? | proposed | active · I-0004 | The same tasks on the large slices with one file per feature directly in the folder of its area and short file names, with unchanged contents, against the present slices and layers. A saving of the short paths over the… |
 | [Q-0007](../questions/Q-0007.md) | Is it the route reader that saves tokens, or already the advice to look for the exact route? | proposed | active · I-0005 | The same tasks on the large services with three arms: no advice, two lines that ask for a search of the exact route, and `stockroom read`. The advice explains the saving if it comes within 10 points of the tool. The too… |
+| [Q-0008](../questions/Q-0008.md) | Does the choice between layers and slices matter for varied tasks that name no route? | proposed | active · I-0006 | Many tasks with one session per design instead of many repetitions of two. The task is the unit of the comparison. A saving of slices on local tasks needs an interval above zero, the lack of one that matters an interval… |
 
 ## Iterations under way
 
 - [I-0001](../iterations/I-0001.md) · running · Validate the experimental harness · on Q-0002
 - [I-0004](../iterations/I-0004.md) · running · Do short paths give slices their token saving back? · on Q-0006
 - [I-0005](../iterations/I-0005.md) · running · Does the advice to look for the exact route do what the route reader does? · on Q-0007
+- [I-0006](../iterations/I-0006.md) · running · Do varied tasks in business language change the comparison of layers and slices? · on Q-0008
 
 ## Blocked tasks and tasks needing outside input
 

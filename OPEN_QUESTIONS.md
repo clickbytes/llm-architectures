@@ -28,6 +28,14 @@ Generated from the question records in `questions/`: where the thinking forks, w
 
 **What would close it.** The same tasks on the large services with three arms: no advice, two lines that ask for a search of the exact route, and `stockroom read`. The advice explains the saving if it comes within 10 points of the tool. The tool is needed if it saves clearly more than the advice. Then the same with tasks that describe the change in the language of the business and name no route.
 
+## Q-0008 · Does the choice between layers and slices matter for varied tasks that name no route?
+
+**Status:** proposed · **Needs:** data · [record](questions/Q-0008.md)
+
+**Under way in:** I-0006
+
+**What would close it.** Many tasks with one session per design instead of many repetitions of two. The task is the unit of the comparison. A saving of slices on local tasks needs an interval above zero, the lack of one that matters an interval below 10 points. The same tasks with an agent and a model of another vendor show whether the answer belongs to one product.
+
 ## Settled
 
 - [Q-0001](questions/Q-0001.md) · What is the hypothesis, stated so that an observation could refute it? · answered by D-0002

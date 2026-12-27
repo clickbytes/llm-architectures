@@ -116,6 +116,7 @@ author of the layout rules knew the hypothesis. Token counts come from the clien
 - Under way: [I-0001](iterations/I-0001.md) Validate the experimental harness · running · on the branch `version/0.1`
 - Under way: [I-0004](iterations/I-0004.md) Do short paths give slices their token saving back? · running · on the branch `version/0.1`
 - Under way: [I-0005](iterations/I-0005.md) Does the advice to look for the exact route do what the route reader does? · running · on the branch `version/0.1`
+- Under way: [I-0006](iterations/I-0006.md) Do varied tasks in business language change the comparison of layers and slices? · running · on the branch `version/0.1`
 - No additional question is ready for the project to take up unaided.
 
 ### What stands
@@ -143,6 +144,7 @@ No claim is derived yet.
 | active I-0001 | Q-0002 Can we measure changes reliably in isolated workspaces? |
 | active I-0004 | Q-0006 Do long paths explain why slices do not save tokens in a large code base? |
 | active I-0005 | Q-0007 Is it the route reader that saves tokens, or already the advice to look for the exact route? |
+| active I-0006 | Q-0008 Does the choice between layers and slices matter for varied tasks that name no route? |
 | author | T-0002 Calibrate trial limits and freeze the comparison before paid runs<br>T-0006 Choose client settings and service size before the pilot |
 
 ### Recent versions
