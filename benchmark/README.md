@@ -183,6 +183,16 @@ stream has no count, replay takes one from the receipt described below and sets
 `model_requests_source` to `receipt`. It rejects a stated or receipt count that
 contradicts the stream.
 
+To see how an agent read the service, run `benchmark.reading` on the event stream and
+the staged sources. For Codex add its session file. It reports the requests before the first edit
+and the share of each source file printed until then. In all 36 recorded sessions of
+the [overhead measurement](OVERHEAD.md) it found the scripted three requests and every
+file. It misses edits made by scripts other than the common shell commands.
+
+```sh
+python -m benchmark.reading codex STAGED --session SESSION.jsonl < events.jsonl
+```
+
 Completed submissions use per-turn Codex usage or a single Claude terminal
 usage summary. Verify the assumed event semantics during calibration before
 relying on live data. Interrupted sessions default to unknown token counts.

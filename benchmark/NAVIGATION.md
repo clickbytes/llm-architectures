@@ -81,6 +81,13 @@ cheapest choice, and then the design hardly shows. A larger service makes follow
 the cheaper choice. Whether agents then do so is unknown. Growth beyond that point does not
 raise the saving: follow stays at 16% with 8 requests, whatever the size.
 
+## What a recorded session can show
+
+`benchmark.reading` takes the requests before the first edit and the files printed until then from
+a real session. After E000 compare them with the table of steps. About one or two requests in both
+designs, with all files printed, match the reader that opens the whole service. More requests in
+layers than in slices match a reader that follows names.
+
 ## Forecasts
 
 Registered at c5e246a in [Q-0003](../questions/Q-0003.md).
