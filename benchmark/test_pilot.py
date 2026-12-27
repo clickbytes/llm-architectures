@@ -23,16 +23,21 @@ def got(key, text, error=False):
 
 
 class PlanTests(unittest.TestCase):
-    def test_every_block_holds_its_four_cells_and_names_tell_nothing(self):
-        rows = list(pilot.plan(7, 3))
-        self.assertEqual(rows, list(pilot.plan(7, 3)))
-        self.assertEqual(len({r["run"] for r in rows}), 24)
-        for start in range(0, 24, 4):
-            block = rows[start:start + 4]
-            self.assertEqual(len({(r["task"], r["repetition"]) for r in block}), 1)
-            self.assertEqual(len({(r["design"], r["size"]) for r in block}), 4)
+    def test_every_block_holds_its_cells_and_names_tell_nothing(self):
+        rows = list(pilot.plan(7))
+        self.assertEqual(rows, list(pilot.plan(7)))
+        self.assertEqual(len({r["run"] for r in rows}), len(rows))
+        self.assertEqual(len(rows), 2 * 10 * 4 + 2 * 6 * 2 + 4 * 3 * 4)
+        blocks = {}
         for row in rows:
+            blocks.setdefault((row["task"], row["repetition"]), []).append(row)
             self.assertRegex(row["run"], r"^[0-9a-f]{8}$")
+        self.assertEqual([r for block in blocks.values() for r in block], rows, "a block is not contiguous")
+        for (task, repetition), block in blocks.items():
+            cells = {(r["design"], r["size"]) for r in block}
+            self.assertEqual(len(cells), len(block))
+            self.assertEqual(len(block), 6 if task in pilot.TASKS and repetition <= 6 else 4)
+        self.assertEqual([r["task"] in pilot.TASKS for r in rows], sorted((r["task"] in pilot.TASKS for r in rows), reverse=True))
 
 
 class PresetTests(unittest.TestCase):
@@ -54,6 +59,8 @@ class EventTests(unittest.TestCase):
     def test_windows_paths_become_paths_of_the_study(self):
         event = pilot.local(got("a", f"{HOME}\\Data\\X.cs:12:  var a = \"\\n\";\nServices\\Y.cs-3-text"), HOME)
         self.assertEqual(event["message"]["content"][0]["content"], "Data/X.cs:12:  var a = \"\\n\";\nServices/Y.cs-3-text")
+        event = pilot.local(said(1, use("a", "Bash", command="cd /f/Build/x/runs/ab12/workspace; ls")), HOME)
+        self.assertEqual(event["message"]["content"][0]["input"]["command"], "cd /workspace; ls")
         event = pilot.local(said(1, use("a", "Read", file_path=f"{HOME}\\Data\\X.cs")), HOME)
         self.assertEqual(event["message"]["content"][0]["input"]["file_path"], "/workspace/Data/X.cs")
 
@@ -66,7 +73,7 @@ class EventTests(unittest.TestCase):
                 call = dict(tool=name, input={key: path}, worked=True)
                 self.assertEqual(pilot.outside(call), expected, path)
                 self.assertFalse(pilot.outside(call | dict(worked=False)))
-        for command, expected in {"cat /e/Git/x": True, "ls ../": True, "cat 'C:/x'": True, "echo $HOME": True, "ls ~": True,
+        for command, expected in {"cat /e/Git/x": True, "ls ../": True, "cat 'C:/x'": True, "echo $HOME": True, "ls ~": True, "cd /workspace; ls": False,
                                   "ls": False, "cat Data/X.cs | head -3": False, "stockroom-test": False}.items():
             self.assertEqual(pilot.outside(dict(tool="Bash", input=dict(command=command), worked=True)), expected, command)
 

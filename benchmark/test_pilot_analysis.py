@@ -1,0 +1,69 @@
+import csv
+import io
+import random
+import unittest
+
+from benchmark import pilot, pilot_analysis as analysis
+
+
+def made(effect, *, noise=0.0, seed=3, accepted=lambda *_: True, repetitions=10):
+    """Sessions in which slices use `effect[size]` times the tokens of layers."""
+    rng = random.Random(seed)
+    out = io.StringIO()
+    names = [*pilot.COLUMNS, "files_opened_before_edit", "files_changed", "lines_added", "lines_removed", "test_runs", "outside"]
+    writer = csv.DictWriter(out, names)
+    writer.writeheader()
+    for task in analysis.LOCAL:
+        for repetition in range(1, repetitions + 1):
+            for size, ratio in effect.items():
+                for design in (analysis.LAYERS, analysis.SLICES):
+                    tokens = 60000 * (1.5 if task == "L2" else 1) * (ratio if design == analysis.SLICES else 1)
+                    tokens *= 2 ** rng.gauss(0, noise)
+                    writer.writerow(dict.fromkeys(names, 1) | dict(
+                        run="x", task=task, repetition=repetition, size=size, design=design, input_tokens=round(tokens) - 1000,
+                        output_tokens=1000, context_first=8000, context_at_edit=11000, outside=0,
+                        accepted=accepted(task, repetition, size, design)))
+    out.seek(0)
+    return out
+
+
+class AnalysisTests(unittest.TestCase):
+    def test_exact_ratios_come_back(self):
+        found = analysis.report(analysis.load(made(dict(small=.98, large=.8, area=.9))), draws=200)
+        self.assertAlmostEqual(found["main"]["saving"]["small"][0], .02, 3)
+        self.assertAlmostEqual(found["main"]["saving"]["large"][0], .20, 3)
+        self.assertAlmostEqual(found["main"]["change_points"][0], .18, 3)
+        self.assertEqual(found["verdict"], "supports a growing advantage")
+        self.assertEqual([a["sizes"] for a in found["area"][:2]], [["small", "area"], ["area", "large"]])
+
+    def test_no_effect_with_little_noise_speaks_against(self):
+        found = analysis.report(analysis.load(made(dict(small=1, large=1), noise=.1)), draws=1000)
+        self.assertEqual(found["verdict"], "speaks against an advantage that matters")
+
+    def test_no_effect_with_much_noise_stays_open(self):
+        found = analysis.report(analysis.load(made(dict(small=1, large=1), noise=.9, repetitions=3)), draws=1000)
+        self.assertEqual(found["verdict"], "inconclusive")
+
+    def test_failures_stay_in_the_tokens(self):
+        sessions = analysis.load(made(dict(small=1, large=1), accepted=lambda t, r, s, d: d == analysis.LAYERS or r > 5))
+        rows = {(r["size"], r["design"]): r for r in analysis.success(sessions, analysis.LOCAL)}
+        self.assertEqual(rows["large", analysis.SLICES]["accepted"], 10)
+        self.assertEqual(rows["large", analysis.SLICES]["tokens_per_accepted"], 2 * rows["large", analysis.LAYERS]["tokens_per_accepted"])
+
+    def test_interval_covers_the_truth_about_as_often_as_it_says(self):
+        inside = 0
+        for seed in range(60):
+            found = analysis.compare(analysis.load(made(dict(small=.98, large=.85), noise=.3, seed=seed)), "tokens", analysis.LOCAL, draws=300)
+            low, high = found["change_points"][1:]
+            inside += low <= .13 <= high
+        self.assertGreaterEqual(inside, 48)
+
+    def test_a_session_that_left_its_folder_blocks_the_analysis(self):
+        text = made(dict(small=1, large=1)).getvalue().splitlines()
+        text[1] = text[1][:-1] + "1"
+        with self.assertRaisesRegex(ValueError, "outside"):
+            analysis.load(text)
+
+
+if __name__ == "__main__":
+    unittest.main()

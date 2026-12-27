@@ -1,6 +1,6 @@
 """Run and grade the sessions of the size comparison (D-0005) with Claude Code on this Windows host.
 
-    python -B -m benchmark.pilot plan  --root DIR --seed 7 --repetitions 4 > plan.json
+    python -B -m benchmark.pilot plan  --root DIR --seed 7 > plan.json
     python -B -m benchmark.pilot run   --root DIR --plan plan.json --jobs 3
     python -B -m benchmark.pilot table --root DIR > sessions.csv
 
@@ -29,32 +29,46 @@ from benchmark import clients, manifest, reading, tooling, usage
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGNS = ("layered", "vertical-slice")
-SIZES = ("small", "large")
+SIZES = ("small", "large", "area")  # "area" is the large service without the other areas
 TASKS = ("L1", "L2")
+OTHERS = ("K1", "K2", "S1", "S2")
 MODEL, EFFORT = "claude-sonnet-5-6", "medium"
 SECONDS, DOLLARS, TOTAL_DOLLARS = 1200, 3.0, 50.0
 INPUT = usage.CLAUDE_INPUT
 
 
-def plan(seed, repetitions, tasks=TASKS):
-    """Blocks of one task and repetition in random order, each with its four cells in random order."""
+def plan(seed, local=10, area=6, others=3):
+    """Blocks of one task and repetition in random order, the local tasks first, each with its cells in random order.
+
+    The first repetitions of a local task also hold the two cells of size "area".
+    """
     rng = random.Random(seed)
-    blocks = [(task, repetition) for task in tasks for repetition in range(1, repetitions + 1)]
-    rng.shuffle(blocks)
-    for task, repetition in blocks:
-        cells = [(design, size) for design in DESIGNS for size in SIZES]
-        rng.shuffle(cells)
-        for design, size in cells:
-            # The folder name says nothing about the cell, because the agent sees it.
-            name = sha256(f"{seed}-{task}-{repetition}-{design}-{size}".encode()).hexdigest()[:8]
-            yield dict(run=name, task=task, repetition=repetition, design=design, size=size)
+    for tasks, repetitions in ((TASKS, local), (OTHERS, others)):
+        blocks = [(task, repetition) for task in tasks for repetition in range(1, repetitions + 1)]
+        rng.shuffle(blocks)
+        for task, repetition in blocks:
+            sizes = SIZES if task in TASKS and repetition <= area else SIZES[:2]
+            yield from block(rng, seed, task, repetition, sizes)
+
+
+def block(rng, seed, task, repetition, sizes):
+    cells = [(design, size) for design in DESIGNS for size in sizes]
+    rng.shuffle(cells)
+    for design, size in cells:
+        # The folder name says nothing about the cell, because the agent sees it.
+        name = sha256(f"{seed}-{task}-{repetition}-{design}-{size}".encode()).hexdigest()[:8]
+        yield dict(run=name, task=task, repetition=repetition, design=design, size=size)
+
+
+def calibration(seed):
+    return block(random.Random(seed), seed, "CAL", 1, SIZES[:2])
 
 
 def sources(design, size, commit):
     if size == "small":
         return tooling.committed(commit, design)
     from benchmark import growth
-    return growth.generate(design)
+    return growth.generate(design, 1 if size == "area" else None)
 
 
 def pins():
@@ -142,7 +156,9 @@ def session(root, trial, files, prompt):
 
 def local(event, workspace):
     """The event with paths below the workspace written the way the Linux tools of this study expect."""
-    prefix = "|".join(re.escape(p) for p in {str(workspace), str(workspace).replace("\\", "/")})
+    slashes = str(workspace).replace("\\", "/")
+    shell = re.sub(r"^([A-Za-z]):", lambda m: "/" + m[1].lower(), slashes)
+    prefix = "|".join(re.escape(p) for p in {str(workspace), slashes, shell})
     rest = r"((?:[\\/][^\\/\s:*?\"<>|]+)*)"
 
     def walk(value, key=None):
@@ -152,7 +168,7 @@ def local(event, workspace):
             return [walk(v, key) for v in value]
         if not isinstance(value, str):
             return value
-        absolute = key in ("file_path", "notebook_path", "path")
+        absolute = key in ("file_path", "notebook_path", "path", "command")
         value = re.sub(f"(?:{prefix}){rest}", lambda m: ("/workspace" + m[1] if absolute else m[1][1:]).replace("\\", "/"),
                        value, flags=re.I)
         return re.sub(r"^[\w.-]+(?:\\[\w.-]+)+(?=[:-]\d|$)", lambda m: m[0].replace("\\", "/"), value, flags=re.M)
@@ -345,12 +361,10 @@ def table(rows, out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["plan", "run", "table"])
+    parser.add_argument("action", choices=["plan", "calibration", "run", "table"])
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--seed", type=int)
-    parser.add_argument("--repetitions", type=int, default=4)
-    parser.add_argument("--tasks", nargs="+", default=list(TASKS), choices=[*TASKS, "CAL"])
     parser.add_argument("--commit", default="HEAD", help="commit that supplies the small services")
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--only", nargs="+", help="run only these sizes or designs")
@@ -358,8 +372,8 @@ def main():
     root = args.root.resolve()
     if ROOT == root or ROOT in root.parents:
         parser.error("--root must lie outside the checkout")
-    if args.action == "plan":
-        print(json.dumps(list(plan(args.seed, args.repetitions, args.tasks)), indent=1))
+    if args.action in ("plan", "calibration"):
+        print(json.dumps(list((plan if args.action == "plan" else calibration)(args.seed)), indent=1))
     elif args.action == "table":
         table(results(root), sys.stdout)
     else:

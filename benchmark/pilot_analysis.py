@@ -1,0 +1,166 @@
+"""Compare designs and sizes in the recorded sessions of the size comparison. Written before any main session.
+
+    python -B -m benchmark.pilot_analysis sessions.csv
+
+Every ratio is slices over layers between two sessions of the same task, repetition and size. A mean ratio is the
+geometric mean over the pairs, with every task weighted equally. Intervals resample the repetitions within each task.
+"""
+
+import argparse
+import csv
+import json
+import math
+import random
+import sys
+from collections import defaultdict
+
+LAYERS, SLICES = "layered", "vertical-slice"
+LOCAL, OTHERS = ("L1", "L2"), ("K1", "K2", "S1", "S2")
+MEASURES = ("tokens", "requests", "read_before_edit", "output_tokens", "dollars", "seconds")
+
+
+def number(text):
+    return float(text) if text not in ("", "None", None) else None
+
+
+def load(lines):
+    """One dictionary per session, keyed by task, repetition, size and design. A session that left its folder is refused."""
+    found = {}
+    for row in csv.DictReader(lines):
+        if int(row["outside"]):
+            raise ValueError(f"{row['run']} reached outside its workspace: replace it before the analysis")
+        made = {name: number(row[name]) for name in ("input_tokens", "output_tokens", "requests", "requests_before_edit",
+                                                     "context_first", "context_at_edit", "dollars", "seconds",
+                                                     "files_opened_before_edit", "searches_before_edit", "test_runs")}
+        made["tokens"] = made["input_tokens"] + made["output_tokens"] if made["input_tokens"] is not None else None
+        # Tokens that reached the model between its first request and the one that edits, its own words included.
+        made["read_before_edit"] = (made["context_at_edit"] - made["context_first"]
+                                    if made["context_at_edit"] is not None else None)
+        made["accepted"] = row["accepted"] == "True"
+        key = row["task"], int(row["repetition"]), row["size"], row["design"]
+        if key in found:
+            raise ValueError(f"two sessions for {key}")
+        found[key] = made
+    return found
+
+
+def pairs(sessions, size, measure, tasks):
+    """Log ratios slices over layers, by task and repetition. Pairs with a missing or zero value are left out."""
+    logs = defaultdict(dict)
+    for task, repetition, where, design in sessions:
+        if where != size or design != SLICES or task not in tasks:
+            continue
+        ours = sessions[task, repetition, size, SLICES][measure]
+        theirs = sessions.get((task, repetition, size, LAYERS), {}).get(measure)
+        if ours and theirs and ours > 0 and theirs > 0:
+            logs[task][repetition] = math.log(ours / theirs)
+    return logs
+
+
+def mean(values):
+    return sum(values) / len(values)
+
+
+def level(logs, drawn=None):
+    """Mean of the task means. `drawn` names the repetitions to use, once per draw."""
+    return mean([mean([found[r] for r in (drawn[task] if drawn else found)]) for task, found in sorted(logs.items())])
+
+
+def interval(values):
+    ordered = sorted(values)
+    return ordered[int(.025 * len(ordered))], ordered[min(len(ordered) - 1, int(.975 * len(ordered)))]
+
+
+def saving(log):
+    return 1 - math.exp(log)
+
+
+def compare(sessions, measure, tasks, first="small", second="large", draws=10000, seed=1):
+    """Saving of slices at two sizes and the change between them, using the repetitions that both sizes have."""
+    a, b = pairs(sessions, first, measure, tasks), pairs(sessions, second, measure, tasks)
+    shared = {task: sorted(a[task].keys() & b[task].keys()) for task in tasks if task in a and task in b}
+    shared = {task: found for task, found in shared.items() if found}
+    if not shared:
+        return None
+    a = {task: {r: a[task][r] for r in found} for task, found in shared.items()}
+    b = {task: {r: b[task][r] for r in found} for task, found in shared.items()}
+    rng = random.Random(seed)
+    spread = dict(first=[], second=[], logs=[], points=[])
+    for _ in range(draws):
+        drawn = {task: rng.choices(found, k=len(found)) for task, found in shared.items()}
+        x, y = level(a, drawn), level(b, drawn)
+        spread["first"].append(saving(x))
+        spread["second"].append(saving(y))
+        spread["logs"].append(x - y)
+        spread["points"].append(saving(y) - saving(x))
+    x, y = level(a), level(b)
+    return dict(measure=measure, pairs=sum(map(len, shared.values())), sizes=[first, second],
+                saving={first: (saving(x), *interval(spread["first"])), second: (saving(y), *interval(spread["second"]))},
+                # Positive: slices save more at the second size.
+                change_log=(x - y, *interval(spread["logs"])), change_points=(saving(y) - saving(x), *interval(spread["points"])))
+
+
+def verdict(found):
+    """The rule of I-0002, fixed before the sessions."""
+    low, high = found["change_log"][1:]
+    if low > 0:
+        return "supports a growing advantage"
+    if found["change_points"][2] < .10:
+        return "speaks against an advantage that matters"
+    return "inconclusive"
+
+
+def cells(sessions):
+    """Plain means and success for each task, size and design."""
+    groups = defaultdict(list)
+    for (task, _, size, design), row in sessions.items():
+        groups[task, size, design].append(row)
+    for key in sorted(groups):
+        rows = groups[key]
+        average = {name: round(mean([r[name] for r in rows if r[name] is not None]), 3 if name == "dollars" else 1)
+                   for name in (*MEASURES, "requests_before_edit", "files_opened_before_edit", "test_runs")
+                   if any(r[name] is not None for r in rows)}
+        yield dict(zip(("task", "size", "design"), key), sessions=len(rows), accepted=sum(r["accepted"] for r in rows), **average)
+
+
+def success(sessions, tasks):
+    """Accepted sessions and tokens of all sessions per accepted one, by size and design."""
+    for size in sorted({key[2] for key in sessions}):
+        for design in (LAYERS, SLICES):
+            rows = [r for (task, _, s, d), r in sessions.items() if s == size and d == design and task in tasks]
+            if rows:
+                good = sum(r["accepted"] for r in rows)
+                yield dict(size=size, design=design, sessions=len(rows), accepted=good,
+                           tokens_per_accepted=round(sum(r["tokens"] or 0 for r in rows) / good) if good else None)
+
+
+def rounded(value):
+    if isinstance(value, float):
+        return round(value, 4)
+    if isinstance(value, dict):
+        return {k: rounded(v) for k, v in value.items()}
+    return [rounded(v) for v in value] if isinstance(value, (list, tuple)) else value
+
+
+def report(sessions, draws=10000):
+    main = compare(sessions, "tokens", LOCAL, draws=draws)
+    made = dict(main=main, verdict=verdict(main) if main else None)
+    made["measures"] = [compare(sessions, m, LOCAL, draws=draws) for m in MEASURES[1:]]
+    made["area"] = [found for m in ("tokens", "read_before_edit") for second in ("area", "large")
+                    if (found := compare(sessions, m, LOCAL, "small" if second == "area" else "area", second, draws))]
+    made["others"] = [found for m in ("tokens", "requests", "read_before_edit") if (found := compare(sessions, m, OTHERS, draws=draws))]
+    made["success"] = dict(local=list(success(sessions, LOCAL)), others=list(success(sessions, OTHERS)))
+    made["cells"] = list(cells(sessions))
+    return rounded(made)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("sessions", type=argparse.FileType("r", encoding="utf-8"))
+    args = parser.parse_args()
+    json.dump(report(load(args.sessions)), sys.stdout, indent=1)
+    print()
+
+
+if __name__ == "__main__":
+    main()
