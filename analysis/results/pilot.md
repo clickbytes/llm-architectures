@@ -184,3 +184,50 @@ What the input consists of, means over L1 and L2:
 | no tool | slices | 175,424 | 73,307 | 102,118 | 49% | 6,318 | 14,332 | 7,566 | 0 | 2,806 |
 | `stockroom read` | layers | 102,675 | 58,338 | 44,337 | 31% | 7 | 3,374 | 1,011 | 3,773 | 2,808 |
 | `stockroom read` | slices | 103,565 | 61,406 | 42,159 | 27% | 1,766 | 2,225 | 668 | 2,740 | 425 |
+
+## Path series, large services only
+
+96 sessions, 10.28 USD at list prices, 96 accepted. All tokens, intervals of 95%.
+
+| Comparison | Tasks | Pairs | Saving |
+|---|---|---|---|
+| slices, short paths over slices | L1 and L2 | 32 | 10% (1% to 18%) |
+| slices, short paths over slices | L1 | 16 | 11% (-2% to 22%) |
+| slices, short paths over slices | L2 | 16 | 10% (-4% to 21%) |
+| slices, short paths over layers | L1 and L2 | 32 | 3% (-7% to 12%) |
+| slices, short paths over layers | L1 | 16 | 14% (0% to 28%) |
+| slices, short paths over layers | L2 | 16 | -10% (-22% to 0%) |
+| slices over layers | L1 and L2 | 32 | -8% (-20% to 1%) |
+| slices over layers | L1 | 16 | 3% (-14% to 17%) |
+| slices over layers | L2 | 16 | -22% (-34% to -10%) |
+
+By the rule, short over long paths: **supports that it saves tokens**. Short paths over layers: **inconclusive**.
+
+Short over long paths in other measures:
+
+| Measure | Pairs | Saving |
+|---|---|---|
+| Requests | 32 | 1% (-5% to 7%) |
+| Tokens added before the first edit | 32 | 14% (2% to 25%) |
+| Output tokens | 32 | 8% (0% to 14%) |
+| List price | 32 | 12% (5% to 19%) |
+| Duration | 32 | 11% (-6% to 25%) |
+
+Means per cell:
+
+| Task | Size | Design | Accepted | Tokens | Requests | before the first edit | Files opened before it | Output tokens | USD | Seconds |
+|---|---|---|---|---|---|---|---|---|---|---|
+| L1 | large | layers | 16 of 16 | 183,066 | 9.3 | 6.8 | 3.2 | 4,472 | 0.118 | 124 |
+| L1 | large | slices, short paths | 16 of 16 | 156,857 | 8.9 | 6.2 | 3.3 | 4,165 | 0.100 | 147 |
+| L1 | large | slices | 16 of 16 | 175,412 | 8.8 | 6.1 | 3.7 | 4,659 | 0.119 | 175 |
+| L2 | large | layers | 16 of 16 | 145,123 | 8.5 | 5.5 | 2.3 | 3,505 | 0.093 | 104 |
+| L2 | large | slices, short paths | 16 of 16 | 161,552 | 8.8 | 5.2 | 1.8 | 3,671 | 0.102 | 152 |
+| L2 | large | slices | 16 of 16 | 178,923 | 9.1 | 5.4 | 2.1 | 3,813 | 0.111 | 166 |
+
+What the input consists of, means over L1 and L2:
+
+| Size | Design | Input tokens | first context sent again | added context sent again | share sent before the first edit | File lists, characters | Search results, characters | Source, characters | Tool output, characters | Refusals and errors, characters |
+|---|---|---|---|---|---|---|---|---|---|---|
+| large | layers | 160,106 | 72,532 | 87,574 | 54% | 3,832 | 8,911 | 17,111 | 0 | 2,118 |
+| large | slices, short paths | 155,286 | 72,019 | 83,268 | 51% | 5,647 | 12,710 | 6,055 | 0 | 1,298 |
+| large | slices | 172,932 | 72,782 | 100,150 | 48% | 8,448 | 14,558 | 6,301 | 0 | 2,229 |

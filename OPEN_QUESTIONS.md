@@ -12,14 +12,6 @@ Generated from the question records in `questions/`: where the thinking forks, w
 
 **What would close it.** Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison.
 
-## Q-0006 · Do long paths explain why slices do not save tokens in a large code base?
-
-**Status:** proposed · **Needs:** data · [record](questions/Q-0006.md)
-
-**Under way in:** I-0004
-
-**What would close it.** The same tasks on the large slices with one file per feature directly in the folder of its area and short file names, with unchanged contents, against the present slices and layers. A saving of the short paths over the long ones supports naming. No saving in an interval that excludes 10% speaks for placement, or for the way an agent searches.
-
 ## Q-0007 · Is it the route reader that saves tokens, or already the advice to look for the exact route?
 
 **Status:** proposed · **Needs:** data · [record](questions/Q-0007.md)
@@ -42,3 +34,4 @@ Generated from the question records in `questions/`: where the thinking forks, w
 - [Q-0003](questions/Q-0003.md) · Can services of this size reveal a 20% token saving? · answered by I-0002, C-0002
 - [Q-0004](questions/Q-0004.md) · Can project tooling that describes and scaffolds features cut the tokens per feature? · answered by I-0003, C-0005, C-0006
 - [Q-0005](questions/Q-0005.md) · Does the saving of vertical slices over layers grow with the size of the code base? · answered by I-0002, C-0002
+- [Q-0006](questions/Q-0006.md) · Do long paths explain why slices do not save tokens in a large code base? · answered by I-0004

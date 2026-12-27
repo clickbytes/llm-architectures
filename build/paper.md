@@ -12,8 +12,8 @@ Vertical slices are said to suit coding agents because one feature lies in one p
 grows with the code base. One agent, Claude Code with Claude Sonnet 5.6, solved the same tasks on a C# service in both designs in 232 graded sessions, 160 of which decide the main comparison.
 Forecasts and the decision rule were committed first. Slices used 4% fewer tokens (95% interval 8% fewer to 0%) on a service of about 180 lines and 8% more (1% fewer to 17% more) on one of about 111,000. By the
 rule this speaks against an advantage that grows with size in a way that matters. The two deciding tasks pointed in opposite directions on the large service, so the average says little about other
-tasks. The agent did read less source in slices there, but it received longer file lists and more search results. Paths are longer in slices, and this series cannot separate names
-from placement. A session on the large service used 2.5 to 2.8 times as many tokens as on the small one. In a second series of 96 sessions on the large services, a command that prints the code on the path
+tasks. The agent did read less source in slices there, but it received longer file lists and more search results. Paths are longer in slices. With
+shorter paths and unchanged contents slices used 10% fewer tokens (1% to 18%) in a further series and stood level with layers. A session on the large service used 2.5 to 2.8 times as many tokens as on the small one. In a second series of 96 sessions on the large services, a command that prints the code on the path
 of one route cut the tokens by 41% (33% to 48%) in both designs alike, and a general code index saved none. So navigation mattered more than the design. The tasks name their route, which is the best case for such a
 command. The code is generated, and one agent and two short tasks decide nothing about architectures in general.
 
@@ -227,12 +227,34 @@ counted. And no arm tested the advice to look for the exact route without a tool
 With `stockroom read` the designs differ by -2% (-22% to 15%), without a tool by 1% (-16% to 14%). These fresh sessions without a tool also repeat the large cells of the size series. Their result agrees with no saving by slices, but they do not repeat the loss of
 25% on L2: here it is a saving of 5% (-22% to 23%) in 8 pairs.
 
+### 5.2 Shorter paths
+
+Slices repeat the name of a feature in its folder and its file. A path of a feature has 75 characters on average, and an agent receives paths in every file list and search result. We moved every feature from
+`Features/AREA/FEATURE/FEATUREHandler.cs` to `Features/AREA/FEATURE.cs`, which leaves 44 characters, and changed no contents. Forecast and rule were fixed before the first of 96 sessions: L1 and L2, three cells, 16 repetitions
+([I-0004](../iterations/I-0004.md)).
+
+| Saving in all tokens, 32 pairs | L1 and L2 | L1 | L2 |
+|---|---|---|---|
+| Slices, short over long paths | 10% (1% to 18%) | 11% (-2% to 22%) | 10% (-4% to 21%) |
+| Slices with short paths over layers | 3% (-7% to 12%) | 14% (0% to 28%) | -10% (-22% to 0%) |
+| Slices with long paths over layers | -8% (-20% to 1%) | 3% (-14% to 17%) | -22% (-34% to -10%) |
+
+![All tokens of every session on the large services for layers, slices and slices with short paths. Lines and numbers are geometric means.](../analysis/path-tokens.png)
+
+By the rule short paths save tokens. The support is weak: without the pairs that a time limit disturbed the gain is 8% (-4% to 19%). Whether slices with short paths differ from layers stays undecided. The forecasts of 3% to 15% and -5% to 10% held.
+File lists and search results before the first edit fell by 20% and not by the expected quarter.
+
+![Characters that reached the agent before its first edit, means over L1 and L2.](../analysis/path-received.png)
+
+The last line of the table repeats the large cells of the size series with fresh sessions and finds the same average and the same loss on L2. All 88 pairs of the three series together, which was not planned, give -6% (-13% to 0%).
+
 ## 6. Limits
 
 *One agent.* One client, one model and one effort level. Another model may search in another way, and the way an agent
 searches decides much of what it receives.
 
-*Names and placement together.* The two designs differ in placement and in the length of their paths. The size series cannot separate them.
+*Names and placement together.* The two designs differ in placement and in the length of their paths. The size series cannot separate them. The path series does so in
+one direction only: its variant also has one folder less per feature.
 
 *Generated code.* One specification and one generator wrote both large services. They are more regular than code written
 by many people over years. The number of operations per entity, 10 to 18, decides how long files in layers become. That number
@@ -265,6 +287,7 @@ Every claim of this paper is listed here with its type, its status, whether it w
 | [C-0004](../claims/C-0004.md) | Local tasks cost 2.5 to 2.8 times as many tokens at 111,000 lines as at 180, in one agent configuration | observation | checked | unknown | not compared |
 | [C-0005](../claims/C-0005.md) | Printing the code of one route first cut the tokens of a session by 41% on large services, in one agent configuration | observation | checked | unknown | not compared |
 | [C-0006](../claims/C-0006.md) | Asking CodeGraph first saved no tokens on large services, in one agent configuration | observation | checked | unknown | not compared |
+| [C-0007](../claims/C-0007.md) | Shorter paths cut the tokens of a session by 10% in the large sliced service, in one agent configuration | observation | checked | unknown | not compared |
 
 ## 8. What is open
 
@@ -273,6 +296,5 @@ The questions this work has not settled, each with what would close it and what 
 | Id | Question | Status | Needs or iteration | What would close it |
 | --- | --- | --- | --- | --- |
 | [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
-| [Q-0006](../questions/Q-0006.md) | Do long paths explain why slices do not save tokens in a large code base? | proposed | active · I-0004 | The same tasks on the large slices with one file per feature directly in the folder of its area and short file names, with unchanged contents, against the present slices and layers. A saving of the short paths over the… |
 | [Q-0007](../questions/Q-0007.md) | Is it the route reader that saves tokens, or already the advice to look for the exact route? | proposed | active · I-0005 | The same tasks on the large services with three arms: no advice, two lines that ask for a search of the exact route, and `stockroom read`. The advice explains the saving if it comes within 10 points of the tool. The too… |
 | [Q-0008](../questions/Q-0008.md) | Does the choice between layers and slices matter for varied tasks that name no route? | proposed | active · I-0006 | Many tasks with one session per design instead of many repetitions of two. The task is the unit of the comparison. A saving of slices on local tasks needs an interval above zero, the lack of one that matters an interval… |

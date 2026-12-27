@@ -8,13 +8,13 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 
 | | |
 | --- | --- |
-| Claims | 6: 1 assumed, 5 checked |
-| Questions | 4 open or proposed, of 8 |
+| Claims | 7: 1 assumed, 6 checked |
+| Questions | 3 open or proposed, of 8 |
 | Decisions | 4 in force, 1 superseded |
-| Iterations | 6: 4 running, 2 closed |
+| Iterations | 6: 1 planned, 2 running, 3 closed |
 | Sources | 14: 1 abstract, 13 extract |
 | Open tasks | 3, of which 2 are blocked or need outside input |
-| Changes, by the way each cut | 5 against, 2 for, 4 neutral |
+| Changes, by the way each cut | 6 against, 2 for, 5 neutral |
 
 ## What has been overturned
 
@@ -28,21 +28,20 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 - [C-0004](../claims/C-0004.md) · observation, checked · With Claude Code 2.1.358 and Claude Sonnet 5.6 at medium effort, sessions on the same two local tasks used 2.5 times as many tokens in layers and 2.8 times as many in slices on a generated C# service of about 111,000 lines as on one of about 180 lines, and ab…
 - [C-0005](../claims/C-0005.md) · observation, checked · On two small changes whose text names the route, in two generated C# services of about 100,000 and 120,000 lines, telling Claude Code 2.1.358 with Claude Sonnet 5.6 to run `stockroom read` with that route before opening files reduced the total tokens of a ses…
 - [C-0006](../claims/C-0006.md) · observation, checked · On the same tasks and services, telling Claude Code 2.1.358 with Claude Sonnet 5.6 to run `codegraph explore` (CodeGraph 1.6.7) before opening files did not reduce the total tokens of a session. The saving was -9% (95% interval -23% to 2%) in 32 pairs, with 1…
+- [C-0007](../claims/C-0007.md) · observation, checked · On two small changes whose text names the route, in one generated C# service of about 120,000 lines in vertical slices, moving every feature from `Features/AREA/FEATURE/FEATUREHandler.cs` to `Features/AREA/FEATURE.cs` with unchanged contents reduced the total…
 
 ## Open questions
 
 | Id | Question | Status | Needs or iteration | What would close it |
 | --- | --- | --- | --- | --- |
 | [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
-| [Q-0006](../questions/Q-0006.md) | Do long paths explain why slices do not save tokens in a large code base? | proposed | active · I-0004 | The same tasks on the large slices with one file per feature directly in the folder of its area and short file names, with unchanged contents, against the present slices and layers. A saving of the short paths over the… |
 | [Q-0007](../questions/Q-0007.md) | Is it the route reader that saves tokens, or already the advice to look for the exact route? | proposed | active · I-0005 | The same tasks on the large services with three arms: no advice, two lines that ask for a search of the exact route, and `stockroom read`. The advice explains the saving if it comes within 10 points of the tool. The too… |
 | [Q-0008](../questions/Q-0008.md) | Does the choice between layers and slices matter for varied tasks that name no route? | proposed | active · I-0006 | Many tasks with one session per design instead of many repetitions of two. The task is the unit of the comparison. A saving of slices on local tasks needs an interval above zero, the lack of one that matters an interval… |
 
 ## Iterations under way
 
 - [I-0001](../iterations/I-0001.md) · running · Validate the experimental harness · on Q-0002
-- [I-0004](../iterations/I-0004.md) · running · Do short paths give slices their token saving back? · on Q-0006
-- [I-0005](../iterations/I-0005.md) · running · Does the advice to look for the exact route do what the route reader does? · on Q-0007
+- [I-0005](../iterations/I-0005.md) · planned · Does the advice to look for the exact route do what the route reader does? · on Q-0007
 - [I-0006](../iterations/I-0006.md) · running · Do varied tasks in business language change the comparison of layers and slices? · on Q-0008
 
 ## Blocked tasks and tasks needing outside input

@@ -63,8 +63,12 @@ lists of files and more search results. On one task that used up the saving, on 
 
 *Left of zero means that slices cost more. Durations come from a loaded computer and are no evidence.*
 
-**It may be the names and not the architecture.** Slices repeat the name of a feature in folder and file, so their paths are longer, and the agent pays for every path it is
-shown. An estimate after the fact says that this could account for the difference. It is an [open question](questions/Q-0006.md) with [an experiment of its own](iterations/I-0004.md), which is running.
+**Part of it is names and not architecture.** Slices repeat the name of a feature in folder and file, so their paths are longer, and the agent pays for every path it is
+shown. In [an experiment of its own](iterations/I-0004.md#result) the same slices with shorter paths and unchanged contents used fewer tokens. That brought them level with layers and not ahead of them.
+
+![Every session on the large services as a mark, for layers, slices and slices with short paths](analysis/path-tokens.png)
+
+*Only names and folders differ between the two kinds of slices. The loss of slices on the second task came back with fresh sessions.*
 
 All numbers are in the [tables](analysis/results/pilot.md), the outcome of every forecast is in [the record of the run](iterations/I-0002.md#result).
 
@@ -109,19 +113,18 @@ author of the layout rules knew the hypothesis. Token counts come from the clien
 
 ### What is happening now
 
-- Last closed iteration: [I-0003](iterations/I-0003.md) Do navigation tools cut tokens on a large code base?
-  - Question: [Q-0004](questions/Q-0004.md) Can project tooling that describes and scaffolds features cut the tokens per feature?
-  - Decision: Navigation is the lever on this service, more than the design.
+- Last closed iteration: [I-0004](iterations/I-0004.md) Do short paths give slices their token saving back?
+  - Question: [Q-0006](questions/Q-0006.md) Do long paths explain why slices do not save tokens in a large code base?
+  - Decision: Q-0006 is answered.
   - Direction of its changes: against
 - Under way: [I-0001](iterations/I-0001.md) Validate the experimental harness · running · on the branch `version/0.1`
-- Under way: [I-0004](iterations/I-0004.md) Do short paths give slices their token saving back? · running · on the branch `version/0.1`
-- Under way: [I-0005](iterations/I-0005.md) Does the advice to look for the exact route do what the route reader does? · running · on the branch `version/0.1`
+- Under way: [I-0005](iterations/I-0005.md) Does the advice to look for the exact route do what the route reader does? · planned · on the branch `version/0.1`
 - Under way: [I-0006](iterations/I-0006.md) Do varied tasks in business language change the comparison of layers and slices? · running · on the branch `version/0.1`
 - No additional question is ready for the project to take up unaided.
 
 ### What stands
 
-6 claims stand: 1 assumed, 5 checked.
+7 claims stand: 1 assumed, 6 checked.
 
 No claim is derived yet.
 
@@ -131,6 +134,7 @@ No claim is derived yet.
 - [C-0004](claims/C-0004.md) · observation, checked · With Claude Code 2.1.358 and Claude Sonnet 5.6 at medium effort, sessions on the same two local tasks used 2.5 times as many tokens in layers and 2.8 times as many in slices on a generated C# service of about 111,000 lines as on one of abo…
 - [C-0005](claims/C-0005.md) · observation, checked · On two small changes whose text names the route, in two generated C# services of about 100,000 and 120,000 lines, telling Claude Code 2.1.358 with Claude Sonnet 5.6 to run `stockroom read` with that route before opening files reduced the t…
 - [C-0006](claims/C-0006.md) · observation, checked · On the same tasks and services, telling Claude Code 2.1.358 with Claude Sonnet 5.6 to run `codegraph explore` (CodeGraph 1.6.7) before opening files did not reduce the total tokens of a session.
+- [C-0007](claims/C-0007.md) · observation, checked · On two small changes whose text names the route, in one generated C# service of about 120,000 lines in vertical slices, moving every feature from `Features/AREA/FEATURE/FEATUREHandler.cs` to `Features/AREA/FEATURE.cs` with unchanged conten…
 
 ### What has been overturned
 
@@ -142,7 +146,6 @@ No claim is derived yet.
 | --- | --- |
 | data (the project can do these unaided) | T-0005 Close the measurement gaps found before calibration |
 | active I-0001 | Q-0002 Can we measure changes reliably in isolated workspaces? |
-| active I-0004 | Q-0006 Do long paths explain why slices do not save tokens in a large code base? |
 | active I-0005 | Q-0007 Is it the route reader that saves tokens, or already the advice to look for the exact route? |
 | active I-0006 | Q-0008 Does the choice between layers and slices matter for varied tasks that name no route? |
 | author | T-0002 Calibrate trial limits and freeze the comparison before paid runs<br>T-0006 Choose client settings and service size before the pilot |

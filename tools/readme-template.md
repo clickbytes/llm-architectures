@@ -62,8 +62,12 @@ lists of files and more search results. On one task that used up the saving, on 
 
 *Left of zero means that slices cost more. Durations come from a loaded computer and are no evidence.*
 
-**It may be the names and not the architecture.** Slices repeat the name of a feature in folder and file, so their paths are longer, and the agent pays for every path it is
-shown. An estimate after the fact says that this could account for the difference. It is an [open question](questions/Q-0006.md) with [an experiment of its own](iterations/I-0004.md), which is running.
+**Part of it is names and not architecture.** Slices repeat the name of a feature in folder and file, so their paths are longer, and the agent pays for every path it is
+shown. In [an experiment of its own](iterations/I-0004.md#result) the same slices with shorter paths and unchanged contents used fewer tokens. That brought them level with layers and not ahead of them.
+
+![Every session on the large services as a mark, for layers, slices and slices with short paths](analysis/path-tokens.png)
+
+*Only names and folders differ between the two kinds of slices. The loss of slices on the second task came back with fresh sessions.*
 
 All numbers are in the [tables](analysis/results/pilot.md), the outcome of every forecast is in [the record of the run](iterations/I-0002.md#result).
 

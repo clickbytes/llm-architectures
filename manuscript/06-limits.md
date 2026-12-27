@@ -3,7 +3,8 @@
 *One agent.* One client, one model and one effort level. Another model may search in another way, and the way an agent
 searches decides much of what it receives.
 
-*Names and placement together.* The two designs differ in placement and in the length of their paths. The size series cannot separate them.
+*Names and placement together.* The two designs differ in placement and in the length of their paths. The size series cannot separate them. The path series does so in
+one direction only: its variant also has one folder less per feature.
 
 *Generated code.* One specification and one generator wrote both large services. They are more regular than code written
 by many people over years. The number of operations per entity, 10 to 18, decides how long files in layers become. That number
