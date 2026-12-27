@@ -1,7 +1,7 @@
 # Can a 20% saving show up at this scale?
 
 Not through one reading of the source, if each request carries more than about
-5.4k tokens of fixed overhead. Fewer turns could do it. Overhead and turns are
+5.5k tokens of fixed overhead. Fewer turns could do it. Overhead and turns are
 unmeasured here, so this is a bound under assumptions, not a forecast.
 
 ## Source reads, equal turns
@@ -11,26 +11,30 @@ design reads the whole service or only its touched files:
 
 | Layers read / slices read | L1 | L2 | L mean | L bound, H = 5k / 10k |
 |---|---|---|---|---|
-| whole / whole | none | none | none | 4.1% / 2.4% |
-| touched / touched | 1,865 | none | 870 | 5.0% / 2.6% |
-| whole / touched | 5,849 | 5,059 | 5,454 | 21.4% / 12.2% |
-| touched / whole | none | none | none | -15.9% / -8.3% |
+| whole / whole | none | none | none | 4.2% / 2.4% |
+| touched / touched | 637 | none | 194 | 2.0% / 1.0% |
+| whole / touched | 5,877 | 5,087 | 5,482 | 21.5% / 12.2% |
+| touched / whole | none | none | none | -19.5% / -10.1% |
 
 More turns or history cannot exceed these bounds. In cl100k_base row three is
-5,749, 4,964 and 5,356. That row assumes slices make agents read less, which is
+5,777, 4,992 and 5,384. That row assumes slices make agents read less, which is
 untested. If both designs read everything k times, limits rise at most k-fold.
-If layers read the service twice and slices read once, the L limit is 12,018. [D-0004](../decisions/D-0004.md) uses that number.
+If layers read the whole service twice and slices read only their touched files
+once, the L limit is 12,074. [D-0004](../decisions/D-0004.md) uses that case. If slices
+read their whole service once, it is 6,349.
 
-Touched files favor slices: 444 tokens over L1 and L2 against 990 in layers (435
-and 976 in cl100k_base). Before the rework at 379109a layers led with 323. The
-new service holds history next to reservations, so L1 now touches the largest
-file. This describes one reference patch per card, not what agents open.
+Touched files favor slices: 444 tokens over L1 and L2 against 652 in layers (435
+and 642 in cl100k_base). This number follows the layout of one service more than
+the architecture. The first layered service held rules in endpoints and led with 323.
+Its rewrite at 379109a kept history with reservations and needed 990. A separate
+history service, since 0f33a4e, needs 652. All describe one reference patch per card, not
+what agents open.
 
 ## Turns, equal source
 
 Slices need about 2 fewer turns of 10, 3 to 4 of 20, or 5 to 8 of 40. Reference
 patches touch two fewer files on L1 and none on L2. If each extra file costs two
-turns, L saves 20% to 26% at T = 10 but 10% to 15% at T = 20.
+turns and H is at least 5k, L saves 20% to 26% at T = 10 but 10% to 15% at T = 20.
 
 ## Service size
 
@@ -48,7 +52,7 @@ larger true saving. Two tasks cannot support task resampling.
 ## Assumptions
 
 Source is read once as whole files, after the first request, and never compacted.
-Partial reads could lift the L limit toward 6,564. Line numbers and tool wrappers
+Partial reads could lift the L limit toward 6,592. Line numbers and tool wrappers
 around source are not counted. H includes
 the prompt. Ranges run from no other history to 300 output and 700 log tokens
 per turn. Simulated totals are lognormal with equal effects per card.

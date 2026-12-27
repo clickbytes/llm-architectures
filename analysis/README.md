@@ -18,7 +18,7 @@ One table row per calculation, with these columns: the claim, the script, its in
 
 | Record | Script | Inputs | Command and check |
 |---|---|---|---|
-| I-0001, exploratory context sizes | benchmark/context_cost.py and private reference transforms | Baseline 984a921 and checksummed inputs in data/inputs.tsv | [Reproduction steps](../benchmark/CONTEXT.md) check the published measurements and their scope. |
+| I-0001, exploratory context sizes | benchmark/context_cost.py and private reference transforms | Baseline 0f33a4e and checksummed inputs in data/inputs.tsv | [Reproduction steps](../benchmark/CONTEXT.md) check the published measurements and their scope. |
 | Q-0003, limits on a 20% saving | benchmark/scale.py | benchmark/reference-context.csv, assumed overhead, turns and variation, seed 42 | `python -B -m benchmark.scale` prints every number in [SCALE.md](../benchmark/SCALE.md). `benchmark.test_scale` checks the algebra by hand-computed cases. |
 | C-0001, differential comparison | benchmark/equivalence.py | Four published services | `python -B -m benchmark.equivalence --apps ROOT --port 5300` exits with 0 when no difference falls inside the HTTP contract. `benchmark.test_equivalence` injects differences it must report. |
 
