@@ -22,6 +22,8 @@ Generated from the question records in `questions/`: where the thinking forks, w
 
 **Status:** proposed · **Needs:** data · [record](questions/Q-0004.md)
 
+**Under way in:** I-0003
+
 **What would close it.** First an offline comparison without a model: tokens each tool prints for a card against tokens of the files it could replace, on the current services and on synthetically enlarged ones. Then a tool series on identical code with the same tasks, as planned for E006 in STUDY.md. Only the second can show a saving.
 
 ## Q-0005 · Does the saving of vertical slices over layers grow with the size of the code base?

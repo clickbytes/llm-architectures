@@ -11,7 +11,7 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | Claims | 1: 1 assumed |
 | Questions | 4 open or proposed, of 5 |
 | Decisions | 4 in force, 1 superseded |
-| Iterations | 2: 2 running |
+| Iterations | 3: 3 running |
 | Sources | 14: 1 abstract, 13 extract |
 | Open tasks | 3, of which 2 are blocked or need outside input |
 | Changes, by the way each cut | 2 against, 1 for, 3 neutral |
@@ -30,13 +30,14 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | --- | --- | --- | --- | --- |
 | [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
 | [Q-0003](../questions/Q-0003.md) | Can services of this size reveal a 20% token saving? | proposed | blocked · author | Measure the fixed overhead per request and the number of requests per session in E000. Compare them with the limits in the scale model. An overhead above 4.7k tokens per request rules out a 20% saving through one readin… |
-| [Q-0004](../questions/Q-0004.md) | Can project tooling that describes and scaffolds features cut the tokens per feature? | proposed | actionable · data | First an offline comparison without a model: tokens each tool prints for a card against tokens of the files it could replace, on the current services and on synthetically enlarged ones. Then a tool series on identical c… |
+| [Q-0004](../questions/Q-0004.md) | Can project tooling that describes and scaffolds features cut the tokens per feature? | proposed | active · I-0003 | First an offline comparison without a model: tokens each tool prints for a card against tokens of the files it could replace, on the current services and on synthetically enlarged ones. Then a tool series on identical c… |
 | [Q-0005](../questions/Q-0005.md) | Does the saving of vertical slices over layers grow with the size of the code base? | proposed | active · I-0002 | The same tasks, client and model on both designs at two sizes, the present one and about 100,000 lines built by fixed rules. The answer is the change in the ratio of total tokens between slices and layers from small to… |
 
 ## Iterations under way
 
 - [I-0001](../iterations/I-0001.md) · running · Validate the experimental harness · on Q-0002
 - [I-0002](../iterations/I-0002.md) · running · Does code size change what vertical slices save? · on Q-0005
+- [I-0003](../iterations/I-0003.md) · running · Do navigation tools cut tokens on a large code base? · on Q-0004
 
 ## Blocked tasks and tasks needing outside input
 
