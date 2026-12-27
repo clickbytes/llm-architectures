@@ -8,7 +8,8 @@ sessions. A trial is one autonomous session, including its internal retries.
 [Exploratory source-token measurements](CONTEXT.md) cover matched reference
 patches. Those counts are independent of agent usage and excluded from scoring.
 The [scale model](SCALE.md) bounds the saving that these sizes allow. The
-[client overhead](OVERHEAD.md) says how much every request carries besides.
+[client overhead](OVERHEAD.md) says how much every request carries besides. The
+[reading steps](NAVIGATION.md) show why the number of requests can matter more than source size.
 
 ## What decides the comparison
 
