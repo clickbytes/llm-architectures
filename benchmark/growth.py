@@ -387,7 +387,8 @@ def quoted(values):
 def among(states):
     if len(states) == 1:
         return f"state = '{states[0]}'"
-    return f"state IN ({', '.join(f"'{state}'" for state in states)})"
+    listed = ", ".join(f"'{state}'" for state in states)
+    return f"state IN ({listed})"
 
 
 class Field:
@@ -1664,7 +1665,8 @@ class Ledger:
         names = [n for _, n in params]
         kind = "long" if number else f"{self.row}?" if single else f"List<{self.row}>"
         closing = "return (long)cmd.ExecuteScalar()!;" if number else "return Read(cmd)" + (".FirstOrDefault();" if single else ";")
-        self.method(method, f"{kind} {method}({', '.join(['DbSession db', *(f'{t.rstrip('?')} {n}' for t, n in params)])})",
+        taken = ", ".join(["DbSession db", *(t.rstrip("?") + " " + n for t, n in params)])
+        self.method(method, f"{kind} {method}({taken})",
                     [*command("cmd", sql, [bind(n, n) for n in names]), f"        {closing}"])
         call = f"{self.repo}.{method}({', '.join(['db', *names])})"
         opened = "        using var db = new DbSession();"
