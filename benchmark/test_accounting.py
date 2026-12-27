@@ -38,7 +38,7 @@ class AccountingTests(unittest.TestCase):
         result = dict(run_id="first", stop="timeout", input_tokens=80, output_tokens=20)
         row = observation(self.trial, result, [self.event])
         self.assertIsNone(row["input_tokens"])
-        ledger = dict(source="provider-ledger", run_id="first", input_tokens=100, output_tokens=30)
+        ledger = dict(source="provider-bill", run_id="first", input_tokens=100, output_tokens=30)
         with self.assertRaises(ValueError):
             observation(self.trial, result, [], ledger)
         minimal = dict(run_id="first", stop="timeout")
@@ -121,17 +121,50 @@ class AccountingTests(unittest.TestCase):
         item = dict(type="item.completed", item=dict(type="agent_message"))
         stream = [start, item, self.event] * 2
         self.assertIsNone(normalize("codex", stream)["model_requests"])
-        ledger = dict(run_id="first", source="provider-ledger", input_tokens=160, output_tokens=40, model_requests=7)
-        row = observation(self.trial, dict(run_id="first", stop="submitted", model_requests=2), stream, ledger)
-        self.assertIsNone(row["model_requests"])
+        row = observation(self.trial, dict(run_id="first", stop="submitted", model_requests=2), stream)
+        self.assertEqual((row["model_requests"], row["model_requests_source"]), (None, None))
+
+    def test_receipt_supplies_a_count_that_the_stream_lacks(self):
+        result = dict(run_id="first", stop="submitted")
+        for kind in ("provider-bill", "wire-receipt", "client-log"):
+            receipt = dict(run_id="first", source=kind, input_tokens=80, output_tokens=20)
+            row = observation(self.trial, result, [self.event], receipt)
+            self.assertEqual((row["model_requests"], row["model_requests_source"]), (None, None))
+            row = observation(self.trial, result, [self.event], receipt | dict(model_requests=7))
+            self.assertEqual((row["model_requests"], row["model_requests_source"]), (7, "receipt"))
+            with self.assertRaises(ValueError):
+                observation(self.trial, result | dict(model_requests=6), [self.event],
+                            receipt | dict(model_requests=7))
+        with self.assertRaises(ValueError):
+            observation(self.trial, result, [self.event], receipt | dict(source="provider-ledger"))
+
+    def test_client_log_cannot_complete_an_interrupted_session(self):
+        result = dict(run_id="first", stop="timeout")
+        receipt = dict(run_id="first", input_tokens=80, output_tokens=20, model_requests=7)
+        row = observation(self.trial, result, [], receipt | dict(source="client-log"))
+        self.assertEqual((row["input_tokens"], row["model_requests"], row["model_requests_source"]), (None,) * 3)
+        row = observation(self.trial, result, [], receipt | dict(source="wire-receipt"))
+        self.assertEqual((row["input_tokens"], row["model_requests"], row["model_requests_source"]), (80, 7, "receipt"))
+
+    def test_codex_cache_writes_are_a_separate_subset(self):
+        self.event["usage"]["cache_write_input_tokens"] = 30
+        row = normalize("codex", [dict(type="turn.started"), self.event] * 2)
+        self.assertEqual((row["input_tokens"], row["cache_write_input_tokens"]), (160, 60))
+        older = dict(type="turn.completed", usage=dict(input_tokens=2, output_tokens=7, cached_input_tokens=0))
+        self.assertNotIn("cache_write_input_tokens", normalize("codex", [self.event, older]))
+        for invalid in (81, -1, "30", None):
+            self.event["usage"]["cache_write_input_tokens"] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                normalize("codex", [self.event])
 
     def test_replay_checks_the_request_count(self):
         trial = dict(agent="claude-code", run_id="first")
         stream = self.claude_stream(("a", 3, 0, 10), ("b", 2, 10, 5))
         result = dict(run_id="first", stop="submitted")
-        ledger = dict(run_id="first", source="provider-ledger", input_tokens=30, output_tokens=9)
+        ledger = dict(run_id="first", source="provider-bill", input_tokens=30, output_tokens=9)
         for stated, billed in ((result, ledger), (result | dict(model_requests=2), ledger | dict(model_requests=2))):
-            self.assertEqual(observation(trial, stated, stream, billed)["model_requests"], 2)
+            row = observation(trial, stated, stream, billed)
+            self.assertEqual((row["model_requests"], row["model_requests_source"]), (2, "stream"))
         for stated, billed in ((result | dict(model_requests=3), ledger), (result, ledger | dict(model_requests=3)),
                                (result, ledger | dict(model_requests=-1)), (result, ledger | dict(model_requests="2"))):
             with self.assertRaises(ValueError):
@@ -154,11 +187,11 @@ class AccountingTests(unittest.TestCase):
             trials = [dict(run_id=agent, agent=agent) for agent in streams]
             with patch("benchmark.replay.verify_inventory", return_value=(dict(series="E000", trials=trials), "")):
                 outcomes = replay(root, 10, None)["outcomes"]
-        self.assertEqual([(row["model_requests"], row["input_tokens_per_request"]) for row in outcomes],
-                         [(2, 15), (None, None)])
+        self.assertEqual([(row["model_requests"], row["model_requests_source"], row["input_tokens_per_request"])
+                          for row in outcomes], [(2, "stream", 15), (None, None, None)])
 
     def test_completed_usage_must_agree_with_available_ledger(self):
-        ledger = dict(run_id="first", source="provider-ledger", input_tokens=80, output_tokens=20)
+        ledger = dict(run_id="first", source="provider-bill", input_tokens=80, output_tokens=20)
         result = dict(run_id="first", stop="submitted", reasoning_tokens=10)
         row = observation(self.trial, result, [self.event], ledger)
         self.assertIsNone(row["reasoning_tokens"])

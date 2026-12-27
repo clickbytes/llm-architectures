@@ -10,22 +10,28 @@ from benchmark.score import COUNTS, check_limits, classify, input_per_request, s
 from benchmark.usage import normalize
 
 
+# A bill or a recording proxy does not depend on the client. Its own log repeats the event stream.
+INDEPENDENT = ("provider-bill", "wire-receipt")
+RECEIPTS = (*INDEPENDENT, "client-log")
+
+
 def observation(trial, result, events, ledger=None):
     row = dict.fromkeys(COUNTS) | result
     if row["run_id"] != trial["run_id"]:
         raise ValueError("trial ID mismatch")
-    fields = ("input_tokens", "output_tokens", "cached_input_tokens", "reasoning_tokens", "model_requests")
+    fields = ("input_tokens", "output_tokens", "cached_input_tokens", "reasoning_tokens",
+              "cache_write_input_tokens", "model_requests")
     if ledger is not None:
         if (not isinstance(ledger, dict) or ledger.get("run_id") != trial["run_id"]
-                or ledger.get("source") != "provider-ledger"):
-            raise ValueError("ledger must identify the trial")
+                or ledger.get("source") not in RECEIPTS):
+            raise ValueError("ledger must identify the trial and the kind of receipt")
         for key in fields:
             value = ledger.get(key)
             if value is None and key in fields[2:]:
                 continue
             if type(value) is not int or value < 0:
                 raise ValueError(f"incomplete ledger: {key}")
-        for part, total in zip(fields[2:], fields[:2]):
+        for part, total in (*zip(fields[2:], fields[:2]), ("cache_write_input_tokens", "input_tokens")):
             if ledger.get(part) is not None and ledger[part] > ledger[total]:
                 raise ValueError(f"invalid ledger: {part}")
     if row["stop"] == "submitted":
@@ -34,15 +40,20 @@ def observation(trial, result, events, ledger=None):
             for field, measured in totals.items():
                 if None not in (measured, ledger.get(field)) and ledger[field] != measured:
                     raise ValueError(f"ledger disagrees with stream: {field}")
-        totals.setdefault("reasoning_tokens", None)
+        for field in fields:
+            totals.setdefault(field, None)
+        source = "stream"
+        if totals["model_requests"] is None:
+            totals["model_requests"], source = (ledger or {}).get("model_requests"), "receipt"
     else:
-        # Never charge an interrupted prefix as a complete stream.
-        totals = {field: (ledger or {}).get(field) for field in fields}
+        # Never charge an interrupted prefix as a complete stream. A client log ends at the same point.
+        complete = ledger if ledger is not None and ledger["source"] in INDEPENDENT else {}
+        totals, source = {field: complete.get(field) for field in fields}, "receipt"
     for field, measured in totals.items():
         stated = row[field]
         if measured is not None and stated is not None and (type(stated) is not int or stated != measured):
             raise ValueError(f"{trial['run_id']}: inconsistent {field}")
-    row.update(totals)
+    row.update(totals, model_requests_source=source if totals["model_requests"] is not None else None)
     return row
 
 
@@ -86,7 +97,8 @@ def replay(folder, seconds, usd):
              "usage_source": ("stream" if row["stop"] == "submitted" else
                               "ledger-only" if row["input_tokens"] is not None else "unavailable"),
              "input_tokens": row["input_tokens"], "output_tokens": row["output_tokens"],
-             "model_requests": row["model_requests"], "input_tokens_per_request": input_per_request(row),
+             **{key: row[key] for key in ("model_requests", "model_requests_source")},
+             "input_tokens_per_request": input_per_request(row),
              "usage_available": all(row[k] is not None for k in ("input_tokens", "output_tokens"))}
             for row in rows]}
     return {"series": "E001", **provenance, **score(rows, manifest["seed"], seconds, usd)}

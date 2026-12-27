@@ -18,8 +18,9 @@ def arguments(agent, model, effort):
         raise ValueError("unsupported effort")
     selection = ["--model", model, "--effort", effort]
     if agent == "codex":
-        return ["exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check",
-                "--sandbox", "workspace-write", "--json", *selection, "-"]
+        return ["exec", "--ignore-user-config", "--skip-git-repo-check",
+                "--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=true",
+                "--json", *selection, "-"]
     if agent == "claude-code":
         return ["--print", "--output-format", "stream-json", "--verbose",
                 "--no-session-persistence", "--no-chrome", "--strict-mcp-config",
@@ -29,8 +30,16 @@ def arguments(agent, model, effort):
     raise ValueError("unknown agent")
 
 
+# Read from documentation and source. Only a calibration run can confirm them.
+UNVERIFIED = {
+    "codex": ["Without --ephemeral the session file in the container's home holds one usage record per request.",
+              "network_access lets stockroom-test open loopback sockets. The container itself has no network."],
+    "claude-code": [],
+}
+
+
 def preview(agent, model, effort):
-    return {"agent": agent, "arguments": arguments(agent, model, effort),
+    return {"agent": agent, "arguments": arguments(agent, model, effort), "unverified": UNVERIFIED[agent],
             "prompt": "stdin", "events": "stdout", "diagnostics": "stderr",
             "status": "unvalidated preview"}
 

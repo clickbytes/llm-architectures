@@ -44,7 +44,10 @@ def normalize(agent, events):
     seen_start = False
     pending = False
     thread = False
-    reasoning = 0
+    # Optional Codex subsets, each with its field and total. One turn without it makes the sum unknown.
+    subsets = dict(reasoning_tokens=("reasoning_output_tokens", "output_tokens"),
+                   cache_write_input_tokens=("cache_write_input_tokens", "input_tokens"))
+    parts = dict.fromkeys(subsets, 0)
     responses = []
     totals = dict(input_tokens=0, cached_input_tokens=0, output_tokens=0)
     for event in events:
@@ -77,14 +80,15 @@ def normalize(agent, events):
             usage = event.get("usage")
             if count(usage, "cached_input_tokens") > count(usage, "input_tokens"):
                 raise ValueError("cache exceeds total")
-            if "reasoning_output_tokens" in usage:
-                part = count(usage, "reasoning_output_tokens")
-                if part > count(usage, "output_tokens"):
-                    raise ValueError("reasoning exceeds output")
-                if reasoning is not None:
-                    reasoning += part
-            else:
-                reasoning = None
+            for part, (name, total) in subsets.items():
+                if name not in usage:
+                    parts[part] = None
+                    continue
+                measured = count(usage, name)
+                if measured > count(usage, total):
+                    raise ValueError(f"{name} exceeds {total}")
+                if parts[part] is not None:
+                    parts[part] += measured
             for name in totals:
                 totals[name] += count(usage, name)
         elif event.get("parent_tool_use_id") is not None:
@@ -103,7 +107,8 @@ def normalize(agent, events):
             cached = count(usage, "cache_read_input_tokens")
             written = count(usage, "cache_creation_input_tokens")
             totals.update(input_tokens=count(usage, "input_tokens") + cached + written,
-                          cached_input_tokens=cached, output_tokens=count(usage, "output_tokens"))
+                          cached_input_tokens=cached, cache_write_input_tokens=written,
+                          output_tokens=count(usage, "output_tokens"))
             if "modelUsage" in event:
                 models = event["modelUsage"]
                 if not isinstance(models, dict) or len(models) != 1:
@@ -118,8 +123,8 @@ def normalize(agent, events):
     terminal = "turn.completed" if agent == "codex" else "result"
     if last != terminal or usage is None or pending:
         raise ValueError(f"expected terminal {terminal}")
-    if agent == "codex" and reasoning is not None:
-        totals["reasoning_tokens"] = reasoning
+    if agent == "codex":
+        totals.update({part: measured for part, measured in parts.items() if measured is not None})
     totals["model_requests"] = model_requests(agent, responses, usage)
     return totals
 

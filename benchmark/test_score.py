@@ -35,7 +35,8 @@ class ScoreTests(unittest.TestCase):
         turn = dict(type="turn.completed", usage=dict(input_tokens=50, cached_input_tokens=20, output_tokens=5))
         end = dict(type="result", usage=dict(input_tokens=45, cache_read_input_tokens=40,
                                              cache_creation_input_tokens=15, output_tokens=10))
-        self.assertEqual(normalize("codex", [turn, turn]), normalize("claude-code", [end]))
+        self.assertEqual(normalize("codex", [turn, turn]) | dict(cache_write_input_tokens=15),
+                         normalize("claude-code", [end]))
         with self.assertRaises(ValueError):
             normalize("claude-code", [end, end])
         with self.assertRaises(ValueError):
@@ -98,13 +99,15 @@ class ScoreTests(unittest.TestCase):
         for bad in (dict(wall_s=-1), dict(cost_usd=float("nan")), dict(input_tokens=True),
                     dict(cached_input_tokens=1001), dict(reasoning_tokens=151),
                     dict(model_requests=0), dict(model_requests=1001), dict(model_requests=1.0),
+                    dict(model_requests=None), dict(model_requests_source=None), dict(model_requests_source="bill"),
+                    dict(cache_write_input_tokens=1001),
                     dict(built=False), dict(regression=None), dict(stop="infra")):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 classify(self.rows[0] | bad, 60, 1)
 
     def test_sessions_report_mean_input_only_with_a_request_count(self):
         self.rows[0].update(model_requests=8)
-        self.rows[1].update(model_requests=None)
+        self.rows[1].update(model_requests=None, model_requests_source=None)
         self.rows[2].update(model_requests=8, input_tokens=None, cached_input_tokens=None)
         sessions = self.run_score()["sessions"]
         self.assertEqual([row["id"] for row in sessions], [row["run_id"] for row in self.rows])

@@ -12,10 +12,10 @@ from benchmark.plan import AGENTS, DESIGNS, TASKS, schedule
 
 
 COUNTS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_tokens",
-          "model_requests", "files_read", "files_changed", "lines_changed", "tool_calls",
+          "cache_write_input_tokens", "model_requests", "files_read", "files_changed", "lines_changed", "tool_calls",
           "failed_builds", "test_runs", "boundary_violations")
 CHECKS = ("built", "acceptance", "regression")
-FIELDS = {"run_id", "wall_s", "cost_usd", "stop", "integrity", *COUNTS, *CHECKS}
+FIELDS = {"run_id", "wall_s", "cost_usd", "stop", "integrity", "model_requests_source", *COUNTS, *CHECKS}
 
 
 def number(value):
@@ -36,12 +36,15 @@ def classify(row, seconds, usd):
         if value is not None and (type(value) is not int or value < 0):
             raise ValueError(key)
     for part, total in (("cached_input_tokens", "input_tokens"),
+                        ("cache_write_input_tokens", "input_tokens"),
                         ("reasoning_tokens", "output_tokens")):
         if row[part] is not None and (row[total] is None or row[part] > row[total]):
             raise ValueError(part)
     requests, tokens = row["model_requests"], row["input_tokens"]
     if None not in (requests, tokens) and (requests > tokens or (tokens and not requests)):
         raise ValueError("model_requests")
+    if row["model_requests_source"] not in ((None,) if requests is None else ("stream", "receipt")):
+        raise ValueError("model_requests_source")
     require_price = row["cost_usd"] is not None or usd is not None
     if not number(row["wall_s"]) or (require_price and not number(row["cost_usd"])):
         raise ValueError("wall_s and cost_usd must be finite and nonnegative")
@@ -108,7 +111,7 @@ def score(rows, seed, seconds, usd=None):
             raise ValueError(f"row {line}: invalid or duplicate observation ({error})") from error
         cells[agent, design].append((row, outcome))
         sessions.append({"id": row["run_id"], "agent": agent, "outcome": outcome,
-                         "input_tokens": row["input_tokens"], "model_requests": row["model_requests"],
+                         **{key: row[key] for key in ("input_tokens", "model_requests", "model_requests_source")},
                          "input_tokens_per_request": input_per_request(row)})
         for group in (task, task[0], "all"):
             groups[agent, design, group].append((row, outcome))
@@ -166,8 +169,8 @@ def demo(seed):
         yield dict.fromkeys(COUNTS) | dict(
             run_id=key, stop="submitted", integrity=True, built=True,
             acceptance=rep != 3, regression=True, wall_s=10 * rep, cost_usd=0.1 * rep,
-            input_tokens=1000, cached_input_tokens=200, output_tokens=150,
-            model_requests=8 if agent == "claude-code" else None)
+            input_tokens=1000, cached_input_tokens=200, output_tokens=150, model_requests=8,
+            model_requests_source="stream" if agent == "claude-code" else "receipt")
 
 
 if __name__ == "__main__":

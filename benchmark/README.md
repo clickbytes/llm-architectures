@@ -88,7 +88,7 @@ Archive raw provider usage, monotonic timestamps, patch, test log and the
 frozen manifest separately. Publish only reviewed, sanitized summaries.
 
 ```json
-{"run_id":"42-L1-1-codex-layered","stop":"submitted","integrity":true,"built":true,"acceptance":true,"regression":true,"wall_s":42.5,"cost_usd":0.18,"input_tokens":8000,"cached_input_tokens":2000,"output_tokens":900,"reasoning_tokens":null,"model_requests":null,"files_read":6,"files_changed":2,"lines_changed":22,"tool_calls":9,"failed_builds":1,"test_runs":2,"boundary_violations":0}
+{"run_id":"42-L1-1-codex-layered","stop":"submitted","integrity":true,"built":true,"acceptance":true,"regression":true,"wall_s":42.5,"cost_usd":0.18,"input_tokens":8000,"cached_input_tokens":2000,"output_tokens":900,"reasoning_tokens":null,"cache_write_input_tokens":null,"model_requests":null,"model_requests_source":null,"files_read":6,"files_changed":2,"lines_changed":22,"tool_calls":9,"failed_builds":1,"test_runs":2,"boundary_violations":0}
 ```
 
 | Field | Rule |
@@ -99,9 +99,10 @@ frozen manifest separately. Publish only reviewed, sanitized summaries.
 | built, acceptance, regression | Booleans for each stage. Use null for checks that could not run. After a successful submitted build run both suites independently. |
 | wall_s | Monotonic seconds from task dispatch to submission or stop. Include model, tools, builds and public tests. Exclude provisioning and external grading. |
 | cost_usd | Sum of all model calls at frozen usage rates, including cache writes and reads at their applicable prices. Keep hardware spend separate. No inferred zero for subscriptions. |
-| input_tokens, cached_input_tokens | Total provider input across calls including cached input once. Cached reads are a subset. Preserve cache-write usage separately for billing. |
+| input_tokens, cached_input_tokens, cache_write_input_tokens | Total provider input across calls including cached input once. Cache reads and cache writes are subsets. Null when a Codex turn omits its writes. |
 | output_tokens, reasoning_tokens | Total provider output including reported reasoning once. Reasoning is a subset. Compare volume primarily within a fixed model and tokenizer. |
-| model_requests | Model responses billed to the main session. Exclude attempts that billed nothing. Null when the client does not state the count. Never estimate it from turns, items or tool calls. |
+| model_requests | Model responses billed to the main session. Exclude attempts that billed nothing. Null when neither the stream nor a receipt states the count. Never estimate it from turns, items or tool calls. |
+| model_requests_source | `stream` or `receipt`. Null exactly when the count is null. |
 | files_read | Distinct repository paths whose content was returned to the model, including search excerpts. Exclude path listings and build diagnostics. |
 | files_changed, lines_changed | Final patch against baseline including new files. Count additions plus deletions, excluding generated files and binary line counts. |
 | tool_calls, failed_builds, test_runs | Count agent tool invocations, failed compile commands and public test commands. Exclude external grading. |
@@ -152,7 +153,7 @@ Inspect [workspace changes](CHANGES.md) and [dependency boundaries](BOUNDARIES.m
 
 Keep the exact output from the manifest command as manifest.json in a private
 series directory. The inventory hashes LF-normalized source files. Retain the
-environment configuration and provider billing ledger separately. Store each
+environment configuration and usage receipts separately. Store each
 trial under its run ID with result.json (one object from the contract above)
 and events.jsonl (one Codex JSON event or Claude Code streaming JSON event
 per line). Extract an agent's prompt using the prompt option. Never send the
@@ -175,19 +176,31 @@ count only when the input, cache-read and cache-write tokens of those messages
 each add up to the terminal usage. A missing ID or usage, a lost event, a billed
 retry or a request without a message makes the count null. The result's
 `num_turns` is not used. Failed attempts that billed nothing are invisible to
-this check. Codex JSON events state turns and items but no requests, so its
-count is null. A stated or ledger count that contradicts the stream is rejected.
-A ledger can supply the count of an interrupted session, not of a completed one.
+this check. Codex JSON events state turns and items but no requests. When the
+stream has no count, replay takes one from the receipt described below and sets
+`model_requests_source` to `receipt`. It rejects a stated or receipt count that
+contradicts the stream.
 
 Completed submissions use per-turn Codex usage or a single Claude terminal
 usage summary. Verify the assumed event semantics during calibration before
 relying on live data. Interrupted sessions default to unknown token counts.
-To recover an interrupted bill, store an independently reconciled ledger.json
-beside result.json with matching run_id, source set to "provider-ledger",
-input_tokens and output_tokens, plus cached_input_tokens, reasoning_tokens and
-model_requests when known. Retain the original receipt privately for review. A source label
-alone does not verify the provider's bill. Never submit the completed prefix
-of a failed stream as the full session.
+
+Store a usage receipt as ledger.json beside result.json. It holds the matching
+run_id, input_tokens and output_tokens, plus cached_input_tokens,
+cache_write_input_tokens, reasoning_tokens and model_requests when known. Its
+source names one of three kinds.
+
+| source | Origin | Independent of the client |
+|---|---|---|
+| `provider-bill` | Billing record of an API key. | Yes. |
+| `wire-receipt` | Recorded by a proxy outside the client. It detects requests that the client hid or lost. It repeats the provider's own numbers and cannot detect a wrong one. | Yes. |
+| `client-log` | Written by the client, such as a Codex session file or OpenTelemetry export. It repeats the numbers of the event stream. | No. |
+
+An independent receipt also restores the totals of an interrupted session if it
+covers the request in flight. A client log cannot, since it ends at the same
+point as the stream. Retain the original receipt privately for review. The
+label alone verifies nothing. Never submit the completed prefix of a failed
+stream as the full session.
 E000 replay reports outcomes and coverage without pooling them with E001.
 Check [calibration evidence](CALIBRATION.md) before considering the pilot.
 

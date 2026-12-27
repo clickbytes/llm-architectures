@@ -58,7 +58,7 @@ directory, seconds and a trusted provisioning function. Pass an explicit
 boolean `synthetic` and the hexadecimal SHA-256 digest of one private frozen
 series configuration covering both clients. The local controller supports
 time limits only. Keep paid trials disabled until the external controller
-can enforce the agreed spend limits and reconcile the provider ledger.
+can enforce the agreed spend limits and reconcile the provider's bill.
 
 The provisioning function accepts the agent name, workspace directory and
 public probe directory. It must return a context manager yielding a
@@ -108,7 +108,7 @@ The first checks a 900-second interruption while a process emits progress.
 The second runs the full pilot schedule with synthetic transports and a
 60-second limit, taking about 84 minutes plus process overhead. Repetitions simulate completion,
 timeout and process error. Replay checks that incomplete token coverage
-blocks efficiency estimates, then tests recovery using synthetic ledger
+blocks efficiency estimates, then tests recovery using synthetic receipt
 entries. The fixtures replace inventory and project inputs. Neither check
 exercises a real model, grading service or provider.
 
@@ -135,6 +135,12 @@ Check help again in the pinned client images. The presets request fresh
 sessions and JSON events. Neither guarantees comparable permissions.
 Claude Code requests file tools and approval for the public test command.
 Codex requests a workspace sandbox, which may permit more shell operations.
+The Codex preset keeps its session file, since that file is the client's only
+record of a request count. The disposable container supplies a fresh home.
+The preset also enables network access in the inner sandbox, because the default
+denies the loopback sockets that `stockroom-test` needs. The outer container
+must then restrict the network. The preview lists both under `unverified` until
+a calibration run confirms them.
 Validate that both can read, search, edit and run the same public probe.
 Enforce the protocol in the outer environment. Check for additional tools,
 hooks, built-in integrations, network access, memory and delegated jobs.

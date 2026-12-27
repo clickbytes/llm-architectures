@@ -6,7 +6,7 @@ from pathlib import Path
 
 from benchmark.controller import fingerprint, read
 from benchmark.plan import AGENTS, DESIGNS
-from benchmark.replay import replay
+from benchmark.replay import INDEPENDENT, RECEIPTS, replay
 from benchmark.score import CHECKS
 from benchmark.run import unique_fields, checked_file
 
@@ -60,6 +60,7 @@ def assess(folder: Path, seconds=900):
         issues.append("evaluator inventory mismatch")
     verified_clients = set()
     ledger_only = []
+    independent = []
     for row in report["outcomes"]:
         key = row["id"]
         run = folder / key
@@ -81,17 +82,25 @@ def assess(folder: Path, seconds=900):
             continue
         issues.extend(f"{key} {issue}" for issue in validate_grades(run, result, evaluator_hash))
         # One host-side independent source is required even on successful submission.
+        if not (run / "ledger.json").exists():
+            issues.append(f"{key} lacks a usage receipt")
+            continue
         bill = read(run / "ledger.json")
-        if bill.get("run_id") != key or bill.get("source") != "provider-ledger":
-            issues.append(f"{key} unbound provider evidence")
-        for field in ("input_tokens", "output_tokens"):
-            if type(bill.get(field)) is not int or bill[field] != row[field]:
-                issues.append(f"{key} unreconciled {field}")
+        if bill.get("run_id") != key or bill.get("source") not in RECEIPTS:
+            issues.append(f"{key} unbound usage receipt")
+        unreconciled = [field for field in ("input_tokens", "output_tokens")
+                        if type(bill.get(field)) is not int or bill[field] != row[field]]
+        issues.extend(f"{key} unreconciled {field}" for field in unreconciled)
+        if bill.get("source") not in INDEPENDENT:
+            issues.append(f"{key} receipt depends on the client")
+        elif not unreconciled:
+            independent.append(key)
     for agent in sorted(set(AGENTS) - verified_clients):
         issues.append(f"{agent} lacks a complete event stream")
     return {"series": "E000", "synthetic": report.get("synthetic"), "issues": issues,
-            "ledger_only": ledger_only,
-            "requests": {row["id"]: {k: row[k] for k in ("model_requests", "input_tokens_per_request")}
+            "ledger_only": ledger_only, "independent_usage": independent,
+            "requests": {row["id"]: {k: row[k] for k in ("model_requests", "model_requests_source",
+                                                         "input_tokens_per_request")}
                          for row in report["outcomes"] if row["model_requests"] is not None},
             "requests_unavailable": [row["id"] for row in report["outcomes"] if row["model_requests"] is None],
             "state": "blocked" if issues else "awaiting operator review"}

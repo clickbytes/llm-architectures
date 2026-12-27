@@ -35,14 +35,17 @@ class ReportTests(unittest.TestCase):
 
     def test_sessions_show_request_counts_or_say_unavailable(self):
         for trial in self.trials:
-            trial["model_requests"] = None if "-codex-" in trial["run_id"] else 8
+            if "-codex-layered" in trial["run_id"]:
+                trial.update(model_requests=None, model_requests_source=None)
         output = render(score(self.trials, 42, 60))
-        self.assertIn("Request counts: Codex 0/72, Claude Code 72/72.", output)
+        self.assertIn("Request counts: Codex 54/72, Claude Code 72/72.", output)
         rows = output.split("<caption>Usage by session</caption>", 1)[1].split("</table>", 1)[0]
         self.assertIn('<th scope="row">42-L1-1-codex-layered</th><td>Success</td>'
-                      "<td>1,000</td><td>unavailable</td><td>—</td></tr>", rows)
+                      "<td>1,000</td><td>unavailable</td><td>—</td><td>—</td></tr>", rows)
+        self.assertIn('<th scope="row">42-L1-1-codex-moduleapps</th><td>Success</td>'
+                      "<td>1,000</td><td>8</td><td>receipt</td><td>125</td></tr>", rows)
         self.assertIn('<th scope="row">42-L1-3-claude-code-layered</th><td>Acceptance</td>'
-                      "<td>1,000</td><td>8</td><td>125</td></tr>", rows)
+                      "<td>1,000</td><td>8</td><td>stream</td><td>125</td></tr>", rows)
         self.assertNotIn("overhead", output.lower())
 
     def test_older_scored_reports_render_without_sessions(self):

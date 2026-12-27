@@ -118,9 +118,10 @@ def sessions_table(sessions):
         escape(FAILURES.get(session["outcome"], session["outcome"].capitalize())),
         number(session["input_tokens"], ",.0f"),
         number(session["model_requests"], ",.0f") if session["model_requests"] is not None else "unavailable",
+        escape(session["model_requests_source"] or MISSING),
         number(session["input_tokens_per_request"], ",.0f"),
     )) for session in sessions]
-    return table("Usage by session", ("Run", "Outcome", "Input tokens", "Model requests",
+    return table("Usage by session", ("Run", "Outcome", "Input tokens", "Model requests", "Counted from",
                                       "Mean input tokens / request"), rows)
 
 
