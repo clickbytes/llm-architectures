@@ -14,7 +14,8 @@ start and restart a published app against its own disposable database, run
 `python benchmark/baseline.py --port 5094 --app /path/to/Stockroom.dll` with a
 free loopback port. Publish all four to `ROOT/<design>/app` and
 compare them on one shared request sequence with
-`python -B -m benchmark.equivalence --apps ROOT --port 5300`. It exits with 1 on a
+`python -B -m benchmark.equivalence --apps ROOT --port 5300`. Name other
+directories with `--designs`. It exits with 1 on a
 difference inside the HTTP contract and with 3 when a run gives no verdict.
 The [CI matrix](../../.github/workflows/stockroom.yml)
 publishes each candidate and uses this mode to test the HTTP contract and
@@ -30,6 +31,12 @@ Use the [dependency screen](../../benchmark/BOUNDARIES.md) for a limited externa
 | vertical-slice | Place endpoint, validation and handler together per use case. |
 | modular-monolith | Keep slices and add Warehouse, Reservations and History modules with explicit C# contracts. |
 | moduleapps | Keep those boundaries and use ModuleApps registration and in-process messaging. |
+
+One further candidate is outside the pilot. `reflective` keeps each feature in one
+static class whose routes and business rules carry attributes. `Kit.cs` finds them by
+reflection and runs the rules in source order, so no file registers a feature. The
+[stockroom command](../cli/README.md) reads the same attributes to show and extend the
+service. It was written by someone who knew the task cards. Use fresh tasks to judge it.
 
 Expansion candidates include Minimal API with inline logic, Transaction Script,
 Clean, Onion, Hexagonal, tactical DDD, CQRS, CQRS with Event Sourcing,
