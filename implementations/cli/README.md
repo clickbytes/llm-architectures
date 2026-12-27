@@ -31,9 +31,17 @@ $ stockroom call 'POST /reservations {"sku":"A12","quantity":51}' 'GET /history'
 
 `trace` and `read` need no attributes and work on all designs here without changes to
 them. They find routes in the `Map` calls of the compiled service, follow its method
-calls and message handlers, and take places from its debug symbols. They miss calls
-chosen at run time, such as an interface from a container, and routes whose path is
-no literal. They show what runs, not what a new feature needs to add.
+calls and message handlers, and take places from its debug symbols. A call through an
+interface leads to every class that implements it. They show what runs, not what
+a new feature needs to add. These are left out without a warning:
+
+* Constants that are not text, because the compiler copies their value into the user.
+* Endpoint filters, and calls chosen by name or by a delegate from elsewhere.
+* Routes from `Map` and `MapMethods` without a `[Route]` attribute, and all but the last path of a loop.
+  A route in a `MapGroup` appears without the prefix of its group, an interpolated path without its values.
+
+A handler has to read its rows before it returns. A reply body that still reads through
+`Work` fails with status 500.
 
 `create` runs `check` and takes the change back if that fails. Commands with the same build
 directory take turns. Run the command in the directory of `Stockroom.csproj`. `STOCKROOM_BUILD` moves its build output out of the

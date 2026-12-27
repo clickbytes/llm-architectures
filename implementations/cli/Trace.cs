@@ -19,7 +19,7 @@ internal sealed class Trace
     private readonly MetadataReader symbols;
     private readonly string root;
     private readonly Dictionary<string, string[]> sources = [];
-    private readonly Dictionary<string, FieldInfo> constants = [];
+    private readonly ILookup<string, FieldInfo> constants;
 
     public List<(string Verb, string Path, List<MethodBase> Entry)> Routes { get; } = [];
 
@@ -28,9 +28,8 @@ internal sealed class Trace
         (this.assembly, this.root) = (assembly, root);
         symbols = MetadataReaderProvider.FromPortablePdbStream(new MemoryStream(File.ReadAllBytes(pdb))).GetMetadataReader();
         // The compiler copies constants into their users, so only the value leads back.
-        foreach (var field in assembly.GetTypes().SelectMany(t => t.GetFields(All)))
-            if (field is { IsLiteral: true, IsPrivate: false } && field.GetRawConstantValue() is string { Length: > 0 } value)
-                constants.TryAdd(value, field);
+        constants = assembly.GetTypes().SelectMany(t => t.GetFields(All)).Where(f => f.IsLiteral && f.GetRawConstantValue() is string { Length: > 0 })
+            .ToLookup(f => (string)f.GetRawConstantValue()!);
         foreach (var method in assembly.GetTypes().SelectMany(Members)) FindRoutes(method);
         if (Routes.Count == 0) throw new Problem("no route found in the compiled service");
         Routes.Add((Startup, "", [assembly.EntryPoint!]));
@@ -77,12 +76,20 @@ internal sealed class Trace
             if (startup && method.Name.StartsWith('<') && !method.Name.StartsWith("<Main>")) return;
             found.Add(method);
             foreach (var (code, operand) in Instructions(method))
-                if (operand is string text && constants.TryGetValue(text, out var constant))
+                if (operand is string text)
                 {
-                    if (!found.Contains(constant)) found.Add(constant);
+                    // Equal texts in two classes: the own class comes first, a private constant of another one never applies.
+                    var constant = constants[text].Where(f => !f.IsPrivate || Outer(f.DeclaringType!) == Outer(method.DeclaringType!))
+                        .OrderBy(f => Outer(f.DeclaringType!) != Outer(method.DeclaringType!)).FirstOrDefault();
+                    if (constant is not null && !found.Contains(constant)) found.Add(constant);
+                }
+                else if (operand is FieldInfo { IsStatic: true, IsInitOnly: true } field && field.DeclaringType!.Assembly == assembly && !field.Name.StartsWith('<'))
+                {
+                    if (!found.Contains(field)) found.Add(field);
                 }
                 else if (operand is MethodBase { DeclaringType: { } type } called && type.Assembly == assembly)
                 {
+                    if (type.IsInterface) Implementations(type, called).ForEach(Visit);
                     Visit(called is MethodInfo { IsGenericMethod: true } generic ? generic.GetGenericMethodDefinition() : called);
                     if (code == OpCodes.Newobj) Handlers(type).ForEach(Visit);
                 }
@@ -93,6 +100,21 @@ internal sealed class Trace
         }
     }
 
+    private static Type Outer(Type type) => type.DeclaringType is { } outer ? Outer(outer) : type;
+
+    // Which class the container picks shows only at run time, so all of them count.
+    private List<MethodBase> Implementations(Type contract, MethodBase called)
+    {
+        var found = new List<MethodBase>();
+        foreach (var type in assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false, ContainsGenericParameters: false } && t.IsAssignableTo(contract)))
+        {
+            var map = type.GetInterfaceMap(contract);
+            var at = Array.FindIndex(map.InterfaceMethods, m => m.MetadataToken == called.MetadataToken);
+            if (at >= 0 && map.TargetMethods[at].DeclaringType!.Assembly == assembly) found.Add(map.TargetMethods[at]);
+        }
+        return found;
+    }
+
     // A message leads to the class that implements a generic interface for it, such as IHandler<Reserve, ...>.
     private List<MethodBase> Handlers(Type message) => [.. assembly.GetTypes().Where(t => t.GetInterfaces().Any(i =>
             i.IsGenericType && i.Namespace != "System" && i.GetGenericArguments()[0] == message))
@@ -100,8 +122,8 @@ internal sealed class Trace
 
     private IEnumerable<(OpCode Code, object? Operand)> Instructions(MethodBase method)
     {
-        // The body of an async method lives in a generated type.
-        if (method.GetCustomAttribute<AsyncStateMachineAttribute>() is { } machine)
+        // The body of an async method or an iterator lives in a generated type.
+        if (method.GetCustomAttribute<StateMachineAttribute>() is { } machine)
             method = machine.StateMachineType.GetMethod("MoveNext", All)!;
         if (method.GetMethodBody()?.GetILAsByteArray() is not { } il) yield break;
         var types = method.DeclaringType!.IsGenericType ? method.DeclaringType.GetGenericArguments() : null;
@@ -117,6 +139,10 @@ internal sealed class Trace
                 case OperandType.InlineMethod:
                     try { operand = method.Module.ResolveMethod(BitConverter.ToInt32(il, i), types, arguments); }
                     catch (Exception e) when (e is IOException or TypeLoadException or MissingMemberException) { } // outside the service
+                    break;
+                case OperandType.InlineField:
+                    try { operand = method.Module.ResolveField(BitConverter.ToInt32(il, i), types, arguments); }
+                    catch (Exception e) when (e is IOException or TypeLoadException or MissingMemberException) { }
                     break;
             }
             i += code.OperandType switch
@@ -142,13 +168,15 @@ internal sealed class Trace
         {
             foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories).Select(Relative).Where(f => !Regex.IsMatch(f, "^(bin|obj)/")))
             {
-                var at = Array.FindIndex(Source(path), l => Regex.IsMatch(l, $@"\bconst\s+string\s+{field.Name}\b"));
-                if (at >= 0) return (path, at + 1, Array.FindIndex(Source(path), at, l => l.TrimEnd().EndsWith(';')) + 1);
+                var text = Source(path);
+                var home = Array.FindIndex(text, l => Regex.IsMatch(l, $@"\b(class|struct|record|interface)\s+{field.DeclaringType!.Name.Split('`')[0]}\b"));
+                var at = home < 0 ? -1 : Array.FindIndex(text, home, l => Regex.IsMatch(l, $@"\b(const|readonly)\s.*\b{field.Name}\s*(=|$)"));
+                if (at >= 0) return (path, at + 1, End(text, at) + 1);
             }
             return null;
         }
         var method = (MethodBase)member;
-        if (method.GetCustomAttribute<AsyncStateMachineAttribute>() is { } machine) method = machine.StateMachineType.GetMethod("MoveNext", All)!;
+        if (method.GetCustomAttribute<StateMachineAttribute>() is { } machine) method = machine.StateMachineType.GetMethod("MoveNext", All)!;
         var debug = symbols.GetMethodDebugInformation(MetadataTokens.MethodDefinitionHandle(method.MetadataToken & 0xFFFFFF));
         var points = debug.GetSequencePoints().Where(p => !p.IsHidden).ToList();
         if (points.Count == 0) return null;
@@ -164,11 +192,16 @@ internal sealed class Trace
             for ((first, last) = (record, record); Depth(lines[first..(last + 1)]) > 0; last++) { }
             return Annotated(first, last);
         }
-        var name = member.Name.StartsWith('<') ? @"\.Map\w+\("
+        // A handler starts at its Map call, any other lambda or local function belongs to the method around it.
+        var around = Regex.Match(member.Name, "^<(.+)>[bg]__").Groups[1].Value;
+        var name = Routes.Any(r => r.Entry.Contains(member)) && around != "" ? @"\.Map\w+\("
+            : around != "" ? Named(around)
             : member is ConstructorInfo ? $@"\b(class|struct)\s+{type}\b|\b{type}\s*\("
             : Regex.IsMatch(member.Name, "^[gs]et_") ? $@"\b{member.Name[4..]}\b"
-            : $@"(?<=[\w>\]?)]\s+)(?<!\b(return|new|await)\s+){Regex.Escape(member.Name)}\s*(<[^>]*>)?\(";
-        while (first > 0 && !Regex.IsMatch(lines[first], name)) first--;
+            : Named(member.Name);
+        var start = first;
+        while (start > 0 && !Regex.IsMatch(lines[start], name)) start--;
+        if (Regex.IsMatch(lines[start], name)) first = start;
         while (last + 1 < lines.Length && Indent(lines[last + 1]) > Indent(lines[first])) last++;
         while (lines[last].Trim() == "") last--;
         if (last + 1 < lines.Length && last > first && lines[last + 1].StartsWith(lines[first][..Indent(lines[first])] + "}")) last++;
@@ -179,6 +212,22 @@ internal sealed class Trace
             while (from > 0 && Regex.IsMatch(lines[from - 1], @"^\s*(\[.*\]\s*$|//)")) from--;
             return (file, from + 1, to + 1);
         }
+    }
+
+    private static string Named(string method) => $@"(?<=[\w>\]?)]\s+)(?<!\b(return|new|await)\s+){Regex.Escape(method.Split('.')[^1])}\s*(<[^>]*>)?\(";
+
+    // The line that ends a declaration: its semicolon, outside of a raw text and of any bracket.
+    private static int End(string[] lines, int at)
+    {
+        var (raw, depth) = (false, 0);
+        for (var i = at; i < lines.Length; i++)
+        {
+            var quotes = Regex.Count(lines[i], "\"\"\"");
+            if (!raw && quotes == 0) depth += lines[i].Count(c => c is '(' or '[' or '{') - lines[i].Count(c => c is ')' or ']' or '}');
+            raw ^= quotes % 2 == 1;
+            if (!raw && depth <= 0 && Regex.IsMatch(lines[i], @";\s*(//.*)?$")) return i;
+        }
+        return at;
     }
 
     private static int Depth(string[] lines) => lines.Sum(l => l.Count(c => c == '(') - l.Count(c => c == ')'));

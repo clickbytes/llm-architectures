@@ -41,6 +41,7 @@ internal sealed class Project(string root) : IDisposable
         for (var tries = 0; turn is null; tries++)
             try { turn = new FileStream(Path.Combine(build, "turn"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
             catch (IOException) when (tries < 600) { Thread.Sleep(100); }
+            catch (IOException) { throw new Problem($"another command has used {build} for a minute"); }
     }
 
     public void Dispose() => turn?.Dispose();
@@ -79,11 +80,14 @@ internal sealed class Project(string root) : IDisposable
         var file = Path.Combine(root, "Features", name + ".cs");
         Identifier(name);
         if (!path.StartsWith('/')) throw new Problem($"{path}: a path starts with /");
-        if (File.Exists(file)) throw new Problem($"Features/{name}.cs exists");
         verb = verb.ToUpperInvariant();
         var parameters = Regex.Matches(path, @"\{(\w+)(?::(\w+))?\}").Select(m => $"{(m.Groups[2].Success ? m.Groups[2].Value : "string")} {m.Groups[1].Value}").ToList();
         var code = new StringBuilder();
         Wait();
+        if (File.Exists(file)) throw new Problem($"Features/{name}.cs exists");
+        // ASP.NET reports two routes that match the same path only at the first request.
+        if (Load().Features.SelectMany(f => f.Routes).FirstOrDefault(r => r.Verb == verb && Shape(r.Path) == Shape(path)) is { } taken)
+            throw new Problem($"{verb} {taken.Path} exists");
         if (verb is "GET" or "DELETE") // Such a request has no body, so fields come from the query.
         {
             parameters.AddRange(fields.Select(f => f.Split(':', 2)).Select(f => f.Length == 2 ? $"{f[1]} {f[0]}" : throw new Problem($"{f[0]}: write FIELD:TYPE")));
@@ -157,6 +161,9 @@ internal sealed class Project(string root) : IDisposable
         File.WriteAllText(file, string.Join('\n', lines), new UTF8Encoding(saved is [0xEF, 0xBB, 0xBF, ..]));
         return await Verified(feature.Name, file, saved);
     }
+
+    // Parameter names, a trailing slash and case do not tell routes apart. Types do.
+    private static string Shape(string path) => Regex.Replace(path, @"\{\w+", "{").TrimEnd('/').ToUpperInvariant();
 
     private static void Identifier(string name)
     {

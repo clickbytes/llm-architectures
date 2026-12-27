@@ -17,6 +17,52 @@ SERVICE = SERVICES / "reflective"
 TOOL = None
 
 
+PROBE = '''internal static class Unrelated
+{
+    const string Both = "Other text";
+    static int Unused() => Both.Length;
+}
+
+internal static class Probe
+{
+    const string Both = """
+        UPDATE stock SET total=total;
+        INSERT INTO history(kind) VALUES('none');
+        """;
+
+    static readonly string[] Names =
+    [
+        "first;",
+        "last",
+    ];
+
+    [Route("GET", "/probe", "Use every kind of member")]
+    static Reply Get()
+    {
+        var rows = Numbers().ToList();
+        rows.RemoveAll(row => Dropped(row));
+        IShape shape = new Round();
+        return new(200, $"{Both.Length} {Names[0]} {shape.Area()}");
+    }
+
+    static IEnumerable<int> Numbers()
+    {
+        yield return One();
+    }
+
+    static int One() => 1;
+
+    static bool Dropped(int row) => row > 1;
+
+    static int Unused() => 7;
+}
+
+internal interface IShape { int Area(); }
+
+internal sealed class Round : IShape { public int Area() => 3; }
+'''
+
+
 class CommandTests(unittest.TestCase):
     def setUp(self):
         root = tempfile.TemporaryDirectory(prefix="stockroom-cli-", ignore_cleanup_errors=True)
@@ -68,7 +114,8 @@ class CommandTests(unittest.TestCase):
                      ("rule", "Reserve", "Bad", "200", "x", "true"), ("rule", "Reserve", "Bad", "400", "x", "true", "--after", "None"),
                      ("rule", "Nothing", "Bad", "400", "x", "true"), ("request", "Reserve", "POST", "/x", "x"),
                      ("request", "New", "POST", "x", "x"), ("request", "New", "POST", "/x", "x", "units:number"),
-                     ("request", "New", "GET", "/history", "a second one"), ("request", "New", "POST", "/x/{id", "x")):
+                     ("request", "New", "GET", "/history", "a second one"),
+                     ("request", "New", "GET", "/history/", "x"), ("request", "New", "GET", "/stock/{name}", "x"), ("request", "New", "POST", "/x/{id", "x")):
             with self.subTest(args=args):
                 self.run_tool("create", *args, code=1)
                 self.assertEqual(self.sources(), before)
@@ -90,6 +137,28 @@ class CommandTests(unittest.TestCase):
         source = (self.work / "Features/Reserve.cs").read_text(encoding="utf-8")
         self.assertIn("bool One(", source)
         self.assertIn("bool Two(", source)
+
+    def test_only_one_of_two_equal_requests_is_created(self):
+        def create(text):
+            try:
+                return self.run_tool("create", "request", "Same", "GET", "/same", text)
+            except AssertionError as failed:
+                return str(failed)
+        with ThreadPoolExecutor() as pool:
+            answers = list(pool.map(create, ("first", "second")))
+        kept = [text for text, answer in zip(("first", "second"), answers) if answer.startswith("Same  Features/Same.cs")]
+        self.assertEqual(len(kept), 1, answers)
+        self.assertIn(f'"{kept[0]}"', (self.work / "Features/Same.cs").read_text(encoding="utf-8"))
+
+    def test_read_follows_everything_that_the_handler_uses(self):
+        (self.work / "Features/Probe.cs").write_text(PROBE, encoding="utf-8")
+        text = self.run_tool("read", "GET /probe")
+        for part in ("INSERT INTO history", '"last"', "yield return One()", "int One()", "bool Dropped(", "int Area() => 3"):
+            self.assertIn(part, text)
+        self.assertNotIn("Unused", text)
+        self.assertNotIn("Other text", text)
+        self.assertEqual(text.count("static Reply Get("), 1)
+        self.assertIn("SELECT state FROM reservations", self.run_tool("read", "POST /reservations/{id}/cancel"))
 
     def test_rule_keeps_the_layout_around_it(self):
         path = self.work / "Features/Ping.cs"
