@@ -68,7 +68,7 @@ class ScaleTests(unittest.TestCase):
         self.assertEqual(source_for_goal(9, 0), 0)
 
     def test_measured_local_cards(self):
-        for encoding, layered, slices in (("o200k_base", 323, 444), ("cl100k_base", 316, 435)):
+        for encoding, layered, slices in (("o200k_base", 990, 444), ("cl100k_base", 976, 435)):
             tasks = sizes()[encoding]
             for design, expected in (("layered", layered), ("vertical-slice", slices)):
                 self.assertEqual(sum(t[design]["touched_before"] for t in tasks.values()), expected)

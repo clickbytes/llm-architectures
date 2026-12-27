@@ -1,7 +1,7 @@
 # How much C# code changes for one feature?
 
 This exploratory measurement uses one matched reference implementation per
-task and architecture on commit `4423e01`, dated 2026-12-27. The [CSV](reference-context.csv)
+task and architecture on commit `984a921`, dated 2026-12-27. The [CSV](reference-context.csv)
 contains 24 changes measured twice, once in each encoding. These are source
 sizes. Agent usage, completion quality, retries, cost and latency remain unknown.
 
@@ -12,9 +12,9 @@ Changes to Python tests are excluded. Roslyn resolved all 24 variants and the
 [direct dependency screen](BOUNDARIES.md) found no violations. All 24 compiled
 and passed the private acceptance check and the public probe on Windows. The
 first table, on `2aa12f1`, preceded the repairs of two services and clearer
-task cards. The layered repair raised the footprint of its own S1 patch from 4
-to 5 files and from 701 to 758 o200k_base tokens, which favors slices. S1 is not
-a local card. These patches share an author and logic.
+task cards. The layered service was then rewritten at `379109a` by an author who
+had seen no card. Its tokens rose from 1,438 to 1,641 and those touched over all six
+cards to 3,957, against 2,533 in slices. These patches share an author and logic.
 They do not estimate the minimum edit or the distribution of agent strategies.
 
 ## Reading the data
