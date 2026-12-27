@@ -199,10 +199,49 @@ def path_series(folder, draws):
     yield from received(folder, "path", "Size", "size", {})
 
 
-def document(folder, draws=10000):
-    yield "# Results of the size, tool, path and advice series"
+KINDS = dict(limit="lower limit of a field", state="step from one more state", blocked="closed parent", maximum="at most three open",
+             report="new small report", shown="field in every short form", freeze="changes only in the first state",
+             journal="changes in the history")
+
+
+def varied_series(folder, prefix, title, iteration):
+    """Many tasks with the task as the unit, so nothing is drawn at random here."""
+    with (folder / f"{prefix}-sessions.csv").open(encoding="utf-8") as lines:
+        rows = list(csv.DictReader(lines))
+    with (folder / f"{prefix}-sessions.csv").open(encoding="utf-8") as lines:
+        found = analysis.varied_report(analysis.load(lines))
+    yield f"## {title}, large services only, {iteration}"
     yield ""
-    yield "Written by `benchmark/pilot_tables.py`. Do not edit. The method is in [I-0002](../../iterations/I-0002.md), [I-0003](../../iterations/I-0003.md), [I-0004](../../iterations/I-0004.md) and [I-0005](../../iterations/I-0005.md)."
+    models = " and ".join(sorted({f"{row['model']} in client {row['client']}" for row in rows}))
+    yield (f"{len(rows)} sessions with {models}, {sum(float(row['dollars'] or 0) for row in rows):.2f} USD at list prices, {accepted(rows)}. "
+           "Saving of slices over layers, the task as the unit, t intervals of 95%.")
+    groups = dict(local="Local", spread="Spread over features")
+    yield from table(["Tasks", "Number", "Cheaper in slices", "Saving in all tokens", "Accepted in layers", "Accepted in slices"],
+                     [[groups[name], row["tasks"], row["better"], percent(row["saving"]),
+                       *("{} of {}".format(*found["success"][name][design]) for design in (analysis.LAYERS, analysis.SLICES))]
+                      for name, row in (("local", found["main"]), ("spread", found["spread"])) if row])
+    yield f"By the rule, local tasks: **{found['verdict']}**."
+    if "apart" in found:
+        yield ""
+        yield "Slices over layers cost {:.2f} times as much on spread tasks as on local ones ({:.2f} to {:.2f}).".format(*found["apart"])
+    yield ""
+    yield "Local tasks in other measures:"
+    yield from table(["Measure", "Tasks", "Saving"], [[MEASURE[row["measure"]], row["tasks"], percent(row["saving"])]
+                                                      for row in found["measures"]["local"] if row])
+    yield "Every task:"
+    yield from table(["Task", "Kind", "Saving", "Accepted in layers", "Accepted in slices"], [
+        [task, KINDS[row["kind"]], f"{100 * row['saving']:.0f}%", *(f"{sum(row['accepted'][d])} of {len(row['accepted'][d])}"
+                                                                     for d in (analysis.LAYERS, analysis.SLICES))]
+        for task, row in found["tasks"].items()])
+
+
+VARIED = {"varied": ("Varied tasks", "I-0006"), "second": ("Varied tasks with a second agent", "I-0007")}
+
+
+def document(folder, draws=10000):
+    yield "# Results of all series with agents"
+    yield ""
+    yield "Written by `benchmark/pilot_tables.py`. Do not edit. The method is in [I-0002](../../iterations/I-0002.md), [I-0003](../../iterations/I-0003.md), [I-0004](../../iterations/I-0004.md) and [I-0006](../../iterations/I-0006.md)."
     yield ""
     yield from size_series(folder, draws)
     if (folder / "tool-sessions.csv").exists():
@@ -211,6 +250,9 @@ def document(folder, draws=10000):
         yield from path_series(folder, draws)
     if (folder / "advice-sessions.csv").exists():
         yield from tool_series(folder, draws, "advice", "Advice")
+    for prefix, words in VARIED.items():
+        if (folder / f"{prefix}-sessions.csv").exists():
+            yield from varied_series(folder, prefix, *words)
 
 
 def text(folder, draws=10000):

@@ -44,6 +44,7 @@ def load(lines, by="size"):
         made["read_before_edit"] = (made["context_at_edit"] - made["context_first"]
                                     if made["context_at_edit"] is not None else None)
         made["accepted"] = row["accepted"] == "True"
+        made["kind"], made["group"] = row.get("kind"), row.get("group")
         made["checks_timed_out"] = number(row.get("checks_timed_out")) or 0
         key = row["task"], int(row["repetition"]), row[by] or "plain", row["design"]
         if key in found:
@@ -218,6 +219,46 @@ def path_report(sessions, draws=10000):
     return rounded(made)
 
 
+def across_tasks(sessions, measure, keep):
+    """Slices over layers with the task as the unit: mean of the task means and a t interval from their spread."""
+    logs = pairs(sessions, "large", measure, {task for (task, *_), row in sessions.items() if keep(row)})
+    means = {task: mean(list(found.values())) for task, found in logs.items()}
+    if len(means) < 3:
+        return None
+    middle, spread = mean(list(means.values())), statistics.stdev(means.values())
+    error = spread / math.sqrt(len(means))
+    reach = quantile(len(means) - 1) * error
+    return dict(measure=measure, tasks=len(means), pairs=sum(map(len, logs.values())), spread=spread, log=middle, error=error,
+                better=sum(value < 0 for value in means.values()), saving=(saving(middle), saving(middle + reach), saving(middle - reach)))
+
+
+def varied_report(sessions):
+    """The rule of I-0006, fixed before the sessions: tokens on the local tasks. Everything else is descriptive."""
+    groups = {name: (lambda row, name=name: row["group"] == name) for name in ("local", "spread")}
+    made = dict(main=across_tasks(sessions, "tokens", groups["local"]))
+    made["verdict"] = path_verdict(made["main"]) if made["main"] else None
+    made["spread"] = across_tasks(sessions, "tokens", groups["spread"])
+    if made["main"] and made["spread"]:
+        one, two = made["spread"], made["main"]
+        error = math.hypot(one["error"], two["error"])
+        freedom = error ** 4 / (one["error"] ** 4 / (one["tasks"] - 1) + two["error"] ** 4 / (two["tasks"] - 1))
+        middle, reach = one["log"] - two["log"], quantile(freedom) * error
+        # How many times more slices cost against layers on spread tasks than on local ones.
+        made["apart"] = [math.exp(x) for x in (middle, middle - reach, middle + reach)]
+    made["measures"] = {name: [across_tasks(sessions, m, keep) for m in MEASURES[1:]] for name, keep in groups.items()}
+    made["kinds"] = {kind: across_tasks(sessions, "tokens", lambda row, kind=kind: row["kind"] == kind)
+                     for kind in dict.fromkeys(row["kind"] for row in sessions.values())}
+    made["tasks"] = {task: dict(kind=next(row["kind"] for (t, *_), row in sessions.items() if t == task),
+                                saving=saving(mean(list(found.values()))),
+                                accepted={d: [row["accepted"] for (t, _, _, design), row in sorted(sessions.items()) if t == task and design == d]
+                                          for d in (LAYERS, SLICES)})
+                     for task, found in sorted(pairs(sessions, "large", "tokens", {key[0] for key in sessions}).items())}
+    made["success"] = {name: {d: [sum(row["accepted"] for key, row in sessions.items() if key[3] == d and keep(row)),
+                                  sum(key[3] == d and keep(row) for key, row in sessions.items())] for d in (LAYERS, SLICES)}
+                       for name, keep in groups.items()}
+    return rounded(made)
+
+
 def calm_gain(sessions, arm, draws=10000):
     """The saving of an arm without the pairs in which a check of the agent ended on a time limit."""
     both = {key: row for key, row in sessions.items() if key[2] in (arm, "plain")}
@@ -271,7 +312,11 @@ def main():
     parser.add_argument("sessions", type=argparse.FileType("r", encoding="utf-8"))
     parser.add_argument("--tools", action="store_true", help="the series with navigation tools")
     parser.add_argument("--paths", action="store_true", help="the series with shorter paths")
+    parser.add_argument("--varied", action="store_true", help="the series with many different tasks")
     args = parser.parse_args()
+    if args.varied:
+        json.dump(varied_report(load(args.sessions)), sys.stdout, indent=1)
+        return
     if args.paths:
         json.dump(path_report(load(args.sessions)), sys.stdout, indent=1)
         return

@@ -1,6 +1,8 @@
 import csv
 import io
+import math
 import random
+import statistics
 import unittest
 
 from benchmark import pilot, pilot_analysis as analysis
@@ -69,6 +71,24 @@ class AnalysisTests(unittest.TestCase):
         both, layers = over[analysis.SLICES, analysis.LAYERS, "L1", "L2"], over[analysis.SHORT, analysis.LAYERS, "L1", "L2"]
         self.assertAlmostEqual(1 - layers["saving"][0], .8 * (1 - both["saving"][0]), 3)
         self.assertEqual(found["verdicts"][0], "supports that it saves tokens")
+
+    def test_varied_tasks_count_once_each(self):
+        sessions = {}
+        for n, (group, ratio, runs) in enumerate([("local", .8, 1), ("local", .9, 3), ("local", 1, 1), ("spread", 1.2, 1), ("spread", 1.3, 1),
+                                                  ("spread", 1.4, 1)]):
+            for repetition in range(1, runs + 1):
+                for design in (analysis.LAYERS, analysis.SLICES):
+                    row = {m: 100 * (ratio if design == analysis.SLICES else 1) for m in analysis.MEASURES}
+                    sessions[f"V{n}", repetition, "large", design] = dict(row, group=group, kind="limit" if group == "local" else "shown",
+                                                                          accepted=design == analysis.LAYERS or n != 5)
+        found = analysis.varied_report(sessions)
+        self.assertAlmostEqual(1 - found["main"]["saving"][0], (.8 * .9 * 1) ** (1 / 3), 3)
+        self.assertEqual((found["main"]["tasks"], found["main"]["pairs"], found["main"]["better"]), (3, 5, 2))
+        logs = [math.log(x) for x in (.8, .9, 1)]
+        reach = 4.303 * statistics.stdev(logs) / 3 ** .5
+        self.assertAlmostEqual(found["main"]["saving"][2], 1 - math.exp(sum(logs) / 3 - reach), 1)
+        self.assertEqual(found["success"]["spread"], {analysis.LAYERS: [3, 3], analysis.SLICES: [2, 3]})
+        self.assertGreater(found["apart"][0], 1.3)
 
     def test_rule_of_the_path_series(self):
         for low, high, said in ((.02, .2, "supports that it saves tokens"), (-.1, .05, "speaks against a saving that matters"),

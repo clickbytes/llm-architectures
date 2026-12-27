@@ -3,6 +3,7 @@
     python -B -m benchmark.pilot_figures sessions.csv analysis
     python -B -m benchmark.pilot_figures --tools tool-sessions.csv analysis    # or advice-sessions.csv
     python -B -m benchmark.pilot_figures --paths path-sessions.csv analysis
+    python -B -m benchmark.pilot_figures --varied varied-sessions.csv analysis    # or second-sessions.csv
     python -B -m benchmark.pilot_figures --reader analysis/results/size-reader.csv analysis
 """
 
@@ -196,12 +197,59 @@ def reader_figure(rows, target):
     pyplot.close(figure)
 
 
+def varied_figure(found, target):
+    """The ratio of every task as a mark on a log axis, by kind of task, and the mean of each group with its interval."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import FixedLocator, NullLocator
+    from benchmark.pilot_tables import KINDS
+    shown = [kind for kind in KINDS if any(row["kind"] == kind for row in found["tasks"].values())]
+    lines = []  # text, marks, interval
+    for group, title, kinds in (("main", "All local tasks", shown[:5]), ("spread", "All spread tasks", shown[5:])):
+        if not found[group]:
+            continue
+        lines.append((title, [], found[group]["saving"]))
+        for kind in kinds:
+            lines.append((KINDS[kind].capitalize(), [1 - row["saving"] for row in found["tasks"].values() if row["kind"] == kind], None))
+    figure, axes = plt.subplots(figsize=(8, .42 * len(lines) + 1.2), dpi=200)
+    for at, (title, marks, interval) in enumerate(lines):
+        y = len(lines) - at
+        if interval:
+            middle, low, high = (1 - value for value in interval)
+            axes.plot([low, high], [y, y], color=INK, linewidth=2, zorder=3)
+            axes.scatter([middle], [y], s=60, color=INK, zorder=4)
+            axes.annotate(f"{100 * (middle - 1):+.0f}%", (middle, y), xytext=(0, 7), textcoords="offset points", ha="center", fontsize=9, color=INK)
+        axes.scatter(marks, [y] * len(marks), s=36, marker="D", color=COLORS[analysis.SLICES], alpha=.8, edgecolors="white", linewidths=.8, zorder=3)
+    axes.set_yticks([len(lines) - at for at in range(len(lines))], [title for title, *_ in lines])
+    for label, (_, _, interval) in zip(axes.get_yticklabels(), lines):
+        label.set_color(INK)
+        label.set_fontweight("bold" if interval else "normal")
+    axes.set_xscale("log")
+    ends = [value for _, marks, _ in lines for value in marks] + [1 - v for *_, i in lines if i for v in i]
+    ticks = [t for t in (.25, .4, .5, .6, .7, .8, .9, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5, 3, 4, 6) if min(ends) * .9 <= t <= max(ends) * 1.1]
+    axes.xaxis.set_major_locator(FixedLocator(ticks))
+    axes.xaxis.set_minor_locator(NullLocator())
+    axes.set_xticklabels(["same" if t == 1 else f"{100 * (t - 1):+.0f}%" for t in ticks])
+    axes.set_xlim(min(ends) * .9, max(ends) * 1.1)
+    axes.axvline(1, color=QUIET, linewidth=1, zorder=1)
+    axes.grid(axis="x", color=GRID, linewidth=.8)
+    axes.set_axisbelow(True)
+    axes.set_ylim(.4, len(lines) + .8)
+    axes.set_xlabel("Tokens of slices against layers", color=QUIET, fontsize=9)
+    frame(axes)
+    axes.tick_params(axis="y", labelcolor=INK)
+    figure.tight_layout()
+    figure.savefig(target)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("sessions", type=Path)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--tools", action="store_true", help="the series with navigation tools")
     parser.add_argument("--paths", action="store_true", help="the series with shorter paths")
+    parser.add_argument("--varied", action="store_true", help="a series with many different tasks")
     parser.add_argument("--reader", action="store_true", help="the mechanical reader, without sessions")
     args = parser.parse_args()
     if args.reader:
@@ -210,6 +258,9 @@ def main():
         return
     with args.sessions.open(encoding="utf-8") as lines:
         sessions = analysis.load(lines, "arm" if args.tools else "size")
+    if args.varied:
+        varied_figure(analysis.varied_report(sessions), args.folder / f"{args.sessions.name.split('-')[0]}-tokens.png")
+        return
     if args.tools:
         arms, prefix = {arm: name for arm, name in ARMS.items() if arm in {key[2] for key in sessions}}, args.sessions.name.split("-")[0]
         sessions_figure(sessions, args.folder / f"{prefix}-tokens.png", places=arms)

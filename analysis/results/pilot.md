@@ -1,6 +1,6 @@
-# Results of the size, tool, path and advice series
+# Results of all series with agents
 
-Written by `benchmark/pilot_tables.py`. Do not edit. The method is in [I-0002](../../iterations/I-0002.md), [I-0003](../../iterations/I-0003.md), [I-0004](../../iterations/I-0004.md) and [I-0005](../../iterations/I-0005.md).
+Written by `benchmark/pilot_tables.py`. Do not edit. The method is in [I-0002](../../iterations/I-0002.md), [I-0003](../../iterations/I-0003.md), [I-0004](../../iterations/I-0004.md) and [I-0006](../../iterations/I-0006.md).
 
 ## Size series
 
