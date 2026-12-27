@@ -6,7 +6,7 @@ from pathlib import Path
 
 from benchmark.controller import fingerprint, verify_capture
 from benchmark.run import checked_file, unique_fields, verify_inventory
-from benchmark.score import COUNTS, check_limits, classify, score
+from benchmark.score import COUNTS, check_limits, classify, input_per_request, score
 from benchmark.usage import normalize
 
 
@@ -14,7 +14,7 @@ def observation(trial, result, events, ledger=None):
     row = dict.fromkeys(COUNTS) | result
     if row["run_id"] != trial["run_id"]:
         raise ValueError("trial ID mismatch")
-    fields = ("input_tokens", "output_tokens", "cached_input_tokens", "reasoning_tokens")
+    fields = ("input_tokens", "output_tokens", "cached_input_tokens", "reasoning_tokens", "model_requests")
     if ledger is not None:
         if (not isinstance(ledger, dict) or ledger.get("run_id") != trial["run_id"]
                 or ledger.get("source") != "provider-ledger"):
@@ -32,7 +32,7 @@ def observation(trial, result, events, ledger=None):
         totals = normalize(trial["agent"], events)
         if ledger is not None:
             for field, measured in totals.items():
-                if ledger.get(field) is not None and ledger[field] != measured:
+                if None not in (measured, ledger.get(field)) and ledger[field] != measured:
                     raise ValueError(f"ledger disagrees with stream: {field}")
         totals.setdefault("reasoning_tokens", None)
     else:
@@ -86,6 +86,7 @@ def replay(folder, seconds, usd):
              "usage_source": ("stream" if row["stop"] == "submitted" else
                               "ledger-only" if row["input_tokens"] is not None else "unavailable"),
              "input_tokens": row["input_tokens"], "output_tokens": row["output_tokens"],
+             "model_requests": row["model_requests"], "input_tokens_per_request": input_per_request(row),
              "usage_available": all(row[k] is not None for k in ("input_tokens", "output_tokens"))}
             for row in rows]}
     return {"series": "E001", **provenance, **score(rows, manifest["seed"], seconds, usd)}

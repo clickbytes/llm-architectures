@@ -113,6 +113,25 @@ def contrast_table(contrasts, group):
                  ("Base → target", "Codex", "Claude Code", "Codex − Claude Code success change"), rows)
 
 
+def sessions_table(sessions):
+    rows = [(session["id"], (
+        escape(FAILURES.get(session["outcome"], session["outcome"].capitalize())),
+        number(session["input_tokens"], ",.0f"),
+        number(session["model_requests"], ",.0f") if session["model_requests"] is not None else "unavailable",
+        number(session["input_tokens_per_request"], ",.0f"),
+    )) for session in sessions]
+    return table("Usage by session", ("Run", "Outcome", "Input tokens", "Model requests",
+                                      "Mean input tokens / request"), rows)
+
+
+def request_coverage(sessions):
+    counts = []
+    for agent in AGENTS:
+        known = [session["model_requests"] is not None for session in sessions if session["agent"] == agent]
+        counts.append(f"{AGENT_NAMES[agent]} {ratio(sum(known), len(known))}")
+    return ", ".join(counts)
+
+
 def render(report):
     configuration = report.get("config_sha256")
     if report.get("synthetic") is True:
@@ -157,6 +176,12 @@ meter{width:6em;margin-right:.6em;vertical-align:middle}.margin-loss{color:#9725
             if group == "all":
                 parts.append(diagnostics_table(cells, agent))
         parts.append("</details>")
+    sessions = report.get("sessions") or ()
+    if sessions:
+        parts.extend(["<details><summary>Sessions</summary>",
+                      f"<p>Request counts: {request_coverage(sessions)}. Input includes instructions, "
+                      "source and history, so its mean per request tends to grow with session length.</p>",
+                      sessions_table(sessions), "</details>"])
     spend = number(report.get("usd"), ",.4f", prefix="$") if report.get("usd") is not None else "none"
     config = escape(str(configuration)) if configuration else "unavailable"
     parts.append(f"</main><footer>Seed {escape(str(report['seed']))} · "

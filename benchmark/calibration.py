@@ -91,6 +91,9 @@ def assess(folder: Path, seconds=900):
         issues.append(f"{agent} lacks a complete event stream")
     return {"series": "E000", "synthetic": report.get("synthetic"), "issues": issues,
             "ledger_only": ledger_only,
+            "requests": {row["id"]: {k: row[k] for k in ("model_requests", "input_tokens_per_request")}
+                         for row in report["outcomes"] if row["model_requests"] is not None},
+            "requests_unavailable": [row["id"] for row in report["outcomes"] if row["model_requests"] is None],
             "state": "blocked" if issues else "awaiting operator review"}
 
 

@@ -26,7 +26,10 @@ class CalibrationTests(unittest.TestCase):
                 folder.mkdir()
                 self.run_dir = folder
                 counts = dict(input_tokens=42, output_tokens=7)
-                self.report["outcomes"].append(dict(id=key, usage_source="stream", usage_available=True, **counts))
+                requests = (None, None) if agent == "codex" else (6, 7.0)
+                self.report["outcomes"].append(dict(
+                    id=key, usage_source="stream", usage_available=True, model_requests=requests[0],
+                    input_tokens_per_request=requests[1], **counts))
                 (folder / "events.jsonl").write_text('{"type":"result"}\n')
                 result = dict(run_id=key, workspace_sha256="b" * 64, integrity=True,
                               built=True, acceptance=False, regression=True)
@@ -46,6 +49,14 @@ class CalibrationTests(unittest.TestCase):
         self.assertEqual(self.status()["issues"], ["requires live controller evidence"])
         self.report["synthetic"] = False
         self.assertEqual(self.status()["state"], "awaiting operator review")
+
+    def test_request_counts_are_carried_and_their_absence_is_named(self):
+        self.report["synthetic"] = False
+        status = self.status()
+        self.assertEqual(status["requests"], {
+            f"CAL-claude-code-{design}": dict(model_requests=6, input_tokens_per_request=7.0) for design in DESIGNS})
+        self.assertEqual(status["requests_unavailable"], [f"CAL-codex-{design}" for design in DESIGNS])
+        self.assertEqual(status["issues"], [])
 
     def test_unreconciled_charge_and_repeated_grader(self):
         path = self.run_dir / "grade-2.json"

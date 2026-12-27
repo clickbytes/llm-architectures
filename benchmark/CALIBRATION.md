@@ -51,3 +51,9 @@ totals but cannot independently corroborate itself. Each client needs a
 complete measured stream reconciled against the separate ledger. A failed
 feature with a complete submission can meet this requirement. Inspect
 interrupted traces and their billing evidence separately.
+
+`requests` gives the model request count and mean input tokens per request of
+each session that has them. `requests_unavailable` names the others. A missing
+count does not block the review, because one client does not state it. The
+operator decides whether the evidence answers the
+[question about service size](../questions/Q-0003.md).

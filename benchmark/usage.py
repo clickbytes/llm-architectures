@@ -5,6 +5,28 @@ import json
 import sys
 
 
+CLAUDE_INPUT = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+
+
+def model_requests(agent, responses, usage):
+    """Count the model responses behind a bill. Return None when the stream cannot prove the count."""
+    if agent == "codex":
+        return None  # Its JSON events state turns and items. Neither is a request.
+    # Claude Code repeats one message ID and its input usage for each content block.
+    # A lost, retried, hidden or synthetic response breaks the match with the result.
+    inputs = {}
+    for key, part in responses:
+        if not isinstance(key, str) or not key.strip() or not isinstance(part, dict):
+            return None
+        buckets = tuple(part.get(name) for name in CLAUDE_INPUT)
+        if any(type(n) is not int or n < 0 for n in buckets) or not any(buckets):
+            return None
+        if inputs.setdefault(key, buckets) != buckets:
+            return None
+    billed = tuple(usage[name] for name in CLAUDE_INPUT)
+    return len(inputs) if inputs and tuple(map(sum, zip(*inputs.values()))) == billed else None
+
+
 def normalize(agent, events):
     """Reconcile a successful stream only. Never total an interrupted prefix."""
     def count(usage, name):
@@ -23,6 +45,7 @@ def normalize(agent, events):
     pending = False
     thread = False
     reasoning = 0
+    responses = []
     totals = dict(input_tokens=0, cached_input_tokens=0, output_tokens=0)
     for event in events:
         if not isinstance(event, dict) or not isinstance(event.get("type"), str):
@@ -67,7 +90,9 @@ def normalize(agent, events):
         elif event.get("parent_tool_use_id") is not None:
             raise ValueError("nested Claude event")
         elif kind == "assistant":
-            for block in event.get("message", {}).get("content", []):
+            message = event.get("message", {})
+            responses.append((message.get("id"), message.get("usage")))
+            for block in message.get("content", []):
                 if (isinstance(block, dict) and block.get("type") == "tool_use"
                         and block.get("name") in ("Agent", "Task")):
                     raise ValueError("delegation outside trial scope")
@@ -95,6 +120,7 @@ def normalize(agent, events):
         raise ValueError(f"expected terminal {terminal}")
     if agent == "codex" and reasoning is not None:
         totals["reasoning_tokens"] = reasoning
+    totals["model_requests"] = model_requests(agent, responses, usage)
     return totals
 
 

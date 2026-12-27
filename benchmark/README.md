@@ -88,7 +88,7 @@ Archive raw provider usage, monotonic timestamps, patch, test log and the
 frozen manifest separately. Publish only reviewed, sanitized summaries.
 
 ```json
-{"run_id":"42-L1-1-codex-layered","stop":"submitted","integrity":true,"built":true,"acceptance":true,"regression":true,"wall_s":42.5,"cost_usd":0.18,"input_tokens":8000,"cached_input_tokens":2000,"output_tokens":900,"reasoning_tokens":null,"files_read":6,"files_changed":2,"lines_changed":22,"tool_calls":9,"failed_builds":1,"test_runs":2,"boundary_violations":0}
+{"run_id":"42-L1-1-codex-layered","stop":"submitted","integrity":true,"built":true,"acceptance":true,"regression":true,"wall_s":42.5,"cost_usd":0.18,"input_tokens":8000,"cached_input_tokens":2000,"output_tokens":900,"reasoning_tokens":null,"model_requests":null,"files_read":6,"files_changed":2,"lines_changed":22,"tool_calls":9,"failed_builds":1,"test_runs":2,"boundary_violations":0}
 ```
 
 | Field | Rule |
@@ -101,6 +101,7 @@ frozen manifest separately. Publish only reviewed, sanitized summaries.
 | cost_usd | Sum of all model calls at frozen usage rates, including cache writes and reads at their applicable prices. Keep hardware spend separate. No inferred zero for subscriptions. |
 | input_tokens, cached_input_tokens | Total provider input across calls including cached input once. Cached reads are a subset. Preserve cache-write usage separately for billing. |
 | output_tokens, reasoning_tokens | Total provider output including reported reasoning once. Reasoning is a subset. Compare volume primarily within a fixed model and tokenizer. |
+| model_requests | Model responses billed to the main session. Exclude attempts that billed nothing. Null when the client does not state the count. Never estimate it from turns, items or tool calls. |
 | files_read | Distinct repository paths whose content was returned to the model, including search excerpts. Exclude path listings and build diagnostics. |
 | files_changed, lines_changed | Final patch against baseline including new files. Count additions plus deletions, excluding generated files and binary line counts. |
 | tool_calls, failed_builds, test_runs | Count agent tool invocations, failed compile commands and public test commands. Exclude external grading. |
@@ -111,6 +112,13 @@ Omit --usd for time-only studies and use null for unavailable cost. The scorer
 suppresses monetary aggregates when charges are incomplete. Token counts alone
 cannot prove correct billing or equivalent information content.
 The scorer checks subset bounds. Adapters must reconcile totals to provider logs.
+It rejects a row that omits a field, so state null for an unavailable count.
+Replay fills absent counts from the stream or with null.
+
+The scored output and the report list each session with its input tokens, model
+requests and mean input tokens per request. The mean is absent without a count.
+Input includes instructions, source and history, so the mean alone does not
+give the fixed part of a request.
 
 ## Offline commands
 
@@ -161,13 +169,23 @@ See [S-0002](../sources/S-0002.md), [S-0003](../sources/S-0003.md),
 [S-0004](../sources/S-0004.md), [S-0005](../sources/S-0005.md) and
 [S-0006](../sources/S-0006.md) for the scope of the accounting assumptions.
 
+Replay derives `model_requests` for a completed Claude Code stream from distinct
+assistant message IDs, since several events can share one ID. It reports the
+count only when the input, cache-read and cache-write tokens of those messages
+each add up to the terminal usage. A missing ID or usage, a lost event, a billed
+retry or a request without a message makes the count null. The result's
+`num_turns` is not used. Failed attempts that billed nothing are invisible to
+this check. Codex JSON events state turns and items but no requests, so its
+count is null. A stated or ledger count that contradicts the stream is rejected.
+A ledger can supply the count of an interrupted session, not of a completed one.
+
 Completed submissions use per-turn Codex usage or a single Claude terminal
 usage summary. Verify the assumed event semantics during calibration before
 relying on live data. Interrupted sessions default to unknown token counts.
 To recover an interrupted bill, store an independently reconciled ledger.json
 beside result.json with matching run_id, source set to "provider-ledger",
-input_tokens and output_tokens, plus cached_input_tokens and reasoning_tokens
-when known. Retain the original receipt privately for review. A source label
+input_tokens and output_tokens, plus cached_input_tokens, reasoning_tokens and
+model_requests when known. Retain the original receipt privately for review. A source label
 alone does not verify the provider's bill. Never submit the completed prefix
 of a failed stream as the full session.
 E000 replay reports outcomes and coverage without pooling them with E001.

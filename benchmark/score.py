@@ -12,7 +12,7 @@ from benchmark.plan import AGENTS, DESIGNS, TASKS, schedule
 
 
 COUNTS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_tokens",
-          "files_read", "files_changed", "lines_changed", "tool_calls",
+          "model_requests", "files_read", "files_changed", "lines_changed", "tool_calls",
           "failed_builds", "test_runs", "boundary_violations")
 CHECKS = ("built", "acceptance", "regression")
 FIELDS = {"run_id", "wall_s", "cost_usd", "stop", "integrity", *COUNTS, *CHECKS}
@@ -39,6 +39,9 @@ def classify(row, seconds, usd):
                         ("reasoning_tokens", "output_tokens")):
         if row[part] is not None and (row[total] is None or row[part] > row[total]):
             raise ValueError(part)
+    requests, tokens = row["model_requests"], row["input_tokens"]
+    if None not in (requests, tokens) and (requests > tokens or (tokens and not requests)):
+        raise ValueError("model_requests")
     require_price = row["cost_usd"] is not None or usd is not None
     if not number(row["wall_s"]) or (require_price and not number(row["cost_usd"])):
         raise ValueError("wall_s and cost_usd must be finite and nonnegative")
@@ -70,6 +73,12 @@ def describe(values):
             "p90": observed[math.ceil(0.9 * n) - 1] if n else None}
 
 
+def input_per_request(row):
+    """Mean total input, which includes instructions, source and history. None without a count."""
+    requests, tokens = row["model_requests"], row["input_tokens"]
+    return tokens / requests if requests and tokens is not None else None
+
+
 def efficiency(observations):
     wins = sum(o == "success" for _, o in observations)
     totals = [r["input_tokens"] + r["output_tokens"] for r, _ in observations
@@ -90,6 +99,7 @@ def score(rows, seed, seconds, usd=None):
     cells = defaultdict(list)
     groups = defaultdict(list)
     wins = Counter()
+    sessions = []
     for line, row in enumerate(rows, 1):
         try:
             outcome = classify(row, seconds, usd)
@@ -97,6 +107,9 @@ def score(rows, seed, seconds, usd=None):
         except (KeyError, ValueError, TypeError) as error:
             raise ValueError(f"row {line}: invalid or duplicate observation ({error})") from error
         cells[agent, design].append((row, outcome))
+        sessions.append({"id": row["run_id"], "agent": agent, "outcome": outcome,
+                         "input_tokens": row["input_tokens"], "model_requests": row["model_requests"],
+                         "input_tokens_per_request": input_per_request(row)})
         for group in (task, task[0], "all"):
             groups[agent, design, group].append((row, outcome))
         wins[agent, design, task] += outcome == "success"
@@ -144,7 +157,8 @@ def score(rows, seed, seconds, usd=None):
         contrasts.append({"base": base, "target": target, "mean_pp": means, "token_comparison": savings,
                           "by_task_pp": {a: dict(zip(TASKS, d)) for a, d in delta.items()},
                           "codex_minus_claude_code_pp": means["codex"] - means["claude-code"]})
-    return {"seed": seed, "seconds": seconds, "usd": usd, "cells": report, "contrasts": contrasts}
+    return {"seed": seed, "seconds": seconds, "usd": usd, "cells": report, "contrasts": contrasts,
+            "sessions": sessions}
 
 
 def demo(seed):
@@ -152,7 +166,8 @@ def demo(seed):
         yield dict.fromkeys(COUNTS) | dict(
             run_id=key, stop="submitted", integrity=True, built=True,
             acceptance=rep != 3, regression=True, wall_s=10 * rep, cost_usd=0.1 * rep,
-            input_tokens=1000, cached_input_tokens=200, output_tokens=150)
+            input_tokens=1000, cached_input_tokens=200, output_tokens=150,
+            model_requests=8 if agent == "claude-code" else None)
 
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@ class ReportTests(unittest.TestCase):
         self.assertIn("Success change -16.7 pp", output)
         self.assertIn("Success change -33.3 pp", output)
         self.assertIn("Codex − Claude Code success change", output)
-        self.assertEqual(output.count("<details"), 10)
+        self.assertEqual(output.count("<details"), 11)
 
     def test_overall_diagnostics_show_cost_wall_outcomes_and_regressions(self):
         output = render(score(self.trials, 42, 60))
@@ -32,6 +32,23 @@ class ReportTests(unittest.TestCase):
                       "<td>0/6</td>", "<td>Acceptance 6</td>"):
             with self.subTest(value=value):
                 self.assertIn(value, diagnostics)
+
+    def test_sessions_show_request_counts_or_say_unavailable(self):
+        for trial in self.trials:
+            trial["model_requests"] = None if "-codex-" in trial["run_id"] else 8
+        output = render(score(self.trials, 42, 60))
+        self.assertIn("Request counts: Codex 0/72, Claude Code 72/72.", output)
+        rows = output.split("<caption>Usage by session</caption>", 1)[1].split("</table>", 1)[0]
+        self.assertIn('<th scope="row">42-L1-1-codex-layered</th><td>Success</td>'
+                      "<td>1,000</td><td>unavailable</td><td>—</td></tr>", rows)
+        self.assertIn('<th scope="row">42-L1-3-claude-code-layered</th><td>Acceptance</td>'
+                      "<td>1,000</td><td>8</td><td>125</td></tr>", rows)
+        self.assertNotIn("overhead", output.lower())
+
+    def test_older_scored_reports_render_without_sessions(self):
+        report = score(self.trials, 42, 60)
+        del report["sessions"]
+        self.assertNotIn("Usage by session", render(report))
 
     def test_missing_telemetry_renders_dashes(self):
         for trial in self.trials:
