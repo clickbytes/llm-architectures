@@ -199,6 +199,8 @@ def report(sessions, draws=10000):
     main = compare(sessions, "tokens", LOCAL, draws=draws)
     made = dict(main=main, verdict=verdict(main) if main else None)
     made["measures"] = [compare(sessions, m, LOCAL, draws=draws) for m in MEASURES[1:]]
+    # Added after an independent reading of the finished series. The rule judges both tasks together.
+    made["tasks"] = {task: compare(sessions, "tokens", (task,), draws=draws) for task in LOCAL}
     made["area"] = [found for m in ("tokens", "read_before_edit") for second in ("area", "large")
                     if (found := compare(sessions, m, LOCAL, "small" if second == "area" else "area", second, draws))]
     made["others"] = [found for m in ("tokens", "requests", "read_before_edit") if (found := compare(sessions, m, OTHERS, draws=draws))]

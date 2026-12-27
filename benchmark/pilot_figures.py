@@ -10,7 +10,7 @@ import csv
 import math
 from pathlib import Path
 
-from benchmark import pilot_analysis as analysis
+from benchmark import pilot_analysis as analysis, pilot_steps
 
 COLORS = {analysis.LAYERS: "#257de0", analysis.SLICES: "#f47230"}
 MARKS = {analysis.LAYERS: "o", analysis.SLICES: "D"}
@@ -47,11 +47,11 @@ def dots(sessions, axes, task, measure, scale, legend, places=SIZES):
                           ha="center", fontsize=9, color=INK)
     axes.set_xticks(range(len(places)), places.values())
     axes.set_xlim(-.5, len(places) - .5)
-    axes.set_ylim(0, top * 1.12)
     axes.grid(axis="y", color=GRID, linewidth=.8)
     axes.set_axisbelow(True)
     axes.set_title(task, loc="left", fontsize=10, color=INK)
     frame(axes)
+    return top
 
 
 def sessions_figure(sessions, target, measure="tokens", scale=1000, unit="Thousand tokens per session", places=SIZES):
@@ -59,10 +59,11 @@ def sessions_figure(sessions, target, measure="tokens", scale=1000, unit="Thousa
     matplotlib.use("Agg")
     from matplotlib import pyplot
     figure, axes = pyplot.subplots(1, 2, figsize=(8, 3.8), sharey=True)
+    tops = []
     for panel, task in zip(axes, analysis.LOCAL):
-        dots(sessions, panel, task, measure, scale, panel is axes[0], places)
-    highest = max(panel.get_ylim()[1] for panel in axes)
-    axes[0].set_ylim(0, highest)
+        tops.append(dots(sessions, panel, task, measure, scale, panel is axes[0], places))
+    # Both panels share the axis, so the highest session of either decides. No session may fall outside.
+    axes[0].set_ylim(0, max(tops) * 1.12)
     axes[0].set_ylabel(unit, color=QUIET, fontsize=9)
     figure.legend(loc="upper right", ncols=2, frameon=False, fontsize=9, labelcolor=INK)
     figure.tight_layout(rect=(0, 0, 1, .95))
@@ -96,10 +97,59 @@ def savings_figure(report, target):
     axes.set_axisbelow(True)
     frame(axes)
     axes.tick_params(axis="y", labelcolor=INK)
-    axes.legend(loc="lower right", frameon=False, fontsize=9, labelcolor=INK)
-    figure.tight_layout()
+    figure.legend(loc="upper right", ncols=2, frameon=False, fontsize=9, labelcolor=INK)
+    figure.tight_layout(rect=(0, 0, 1, .94))
     figure.savefig(target, dpi=200, facecolor="white", metadata={"Software": None})
     pyplot.close(figure)
+
+
+KINDS = {"read": ("Source files", "#1baf7a"), "search": ("Search results", "#eda100"), "list": ("File lists", "#4a3aa7"),
+         "tool": ("Navigation tool", "#e34948"), "failed": ("Refusals and errors", "#b5b5b5")}
+
+
+def received_figure(rows, key, places, target):
+    """Stacked bars: what reached the agent before its first edit, means over L1 and L2."""
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import pyplot
+    figure, axes = pyplot.subplots(figsize=(8, 4))
+    shown = [kind for kind in KINDS if any(row["characters_" + kind] for row in rows)]
+    ticks, labels = [], []
+    for place, (name, title) in enumerate(places.items()):
+        for shift, design in ((-.2, analysis.LAYERS), (.2, analysis.SLICES)):
+            row = next((r for r in rows if (r[key], r["design"]) == (name, design)), None)
+            if not row:
+                continue
+            x, base = place + shift, 0
+            for kind in shown:
+                value = row["characters_" + kind] / 1000
+                axes.bar(x, value, bottom=base, width=.34, color=KINDS[kind][1], edgecolor="white", linewidth=1.5, zorder=2,
+                         label=KINDS[kind][0] if not ticks else None)
+                if value >= 1.8:
+                    axes.annotate(f"{value:.0f}" if value >= 10 else f"{value:.1f}", (x, base + value / 2), ha="center", va="center", fontsize=8.5,
+                                  color=INK if kind in ("search", "read", "failed") else "white")
+                base += value
+            axes.annotate(f"{base:.0f}", (x, base), xytext=(0, 4), textcoords="offset points", ha="center", fontsize=9.5, color=INK, fontweight="bold")
+            ticks.append(x)
+            labels.append(NAMES[design] + (f"\n{title}" if shift < 0 else "\n"))
+    axes.set_xticks(ticks, [label.split("\n")[0] for label in labels])
+    for place, title in enumerate(places.values()):
+        axes.annotate(title, (place, 0), xycoords=("data", "axes fraction"), xytext=(0, -30), textcoords="offset points", ha="center", fontsize=10, color=INK)
+    axes.set_ylabel("Thousand characters before the first edit", color=QUIET, fontsize=9)
+    axes.grid(axis="y", color=GRID, linewidth=.8)
+    axes.set_axisbelow(True)
+    axes.margins(y=.1)
+    frame(axes)
+    figure.legend(loc="upper center", ncols=len(shown), frameon=False, fontsize=9, labelcolor=INK)
+    figure.tight_layout(rect=(0, .02, 1, .93))
+    figure.savefig(target, dpi=200, facecolor="white", metadata={"Software": None})
+    pyplot.close(figure)
+
+
+def received(sessions):
+    steps = sessions.with_name(sessions.name.replace("sessions", "steps"))
+    with steps.open(encoding="utf-8") as lines, sessions.open(encoding="utf-8") as told:
+        return list(pilot_steps.report(lines, told))
 
 
 def reader_figure(rows, target):
@@ -149,9 +199,11 @@ def main():
         sessions = analysis.load(lines, "arm" if args.tools else "size")
     if args.tools:
         sessions_figure(sessions, args.folder / "tool-tokens.png", places=ARMS)
+        received_figure(received(args.sessions), "arm", ARMS, args.folder / "tool-received.png")
         return
     sessions_figure(sessions, args.folder / "size-tokens.png")
     savings_figure(analysis.report(sessions), args.folder / "size-savings.png")
+    received_figure(received(args.sessions), "size", SIZES, args.folder / "size-received.png")
 
 
 if __name__ == "__main__":

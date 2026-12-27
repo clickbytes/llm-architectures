@@ -6,6 +6,9 @@ Version numbers: `0.Y.Z`, where `Y` is the iteration and `Z` an erratum to it. W
 
 ## Unreleased
 
+- [against] First sessions with a real agent, 232 of them. Slices saved 4% of the tokens at 180 lines and -8% at 111,000, so size does not bring their advantage out. This overturns the forecast of 5% to 25% and the idea that small services hide the effect.
+- [against] In the large service an agent reads less than half as much source in slices, and file lists and search results use that saving up. Long paths may be the reason.
+- [neutral] The two deciding tasks disagree at the large size, 7% and -25%. A comparison of designs needs more tasks before more repetitions.
 - [neutral] The four services agree on 220 HTTP steps on Windows and Linux. Before the repairs ModuleApps returned other field names, and no service could start in the trial container.
 - [for] The layered service now keeps its rules in services, so its patches for L1 and L2 touch 652 tokens of source against 444 in slices. Before that, layers led with 323. One moved class changed the gap from 546 to 208, so this follows a layout more than an architecture.
 - [against] Client overhead is measured at 4.4k to 12.3k tokens per request without the prompt. A 20% saving through one reading of the source is out of reach for Codex and an extreme case for Claude Code. This overturns the forecast of 8k to 20k for Claude Code.

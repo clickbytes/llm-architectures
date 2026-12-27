@@ -6,7 +6,10 @@
 A small, preregistered experiment. A real coding agent gets the same tasks on the same C# service, built in two designs and
 at several sizes. Forecasts and the decision rule are committed before the sessions, and failed forecasts stay in the record.
 
-[Paper](build/paper.md) · [Forecasts and rule](iterations/I-0002.md) · [Tables](analysis/results) · [Method of the large services](benchmark/LARGE.md) · [Open questions](OPEN_QUESTIONS.md)
+> **So far:** no. On this service and with this agent, slices save source but not tokens, and growth does not change that in their favor.
+> One agent, two short tasks and generated code are a start and no verdict on architectures.
+
+[Paper](build/paper.md) · [Forecasts and rule](iterations/I-0002.md) · [Tables](analysis/results/pilot.md) · [Method of the large services](benchmark/LARGE.md) · [Open questions](OPEN_QUESTIONS.md)
 
 ## The question
 
@@ -41,7 +44,28 @@ repeat the name of a feature in folder, file and type. Which side wins depends o
 
 ## Results
 
-**The sessions are running.** This section will show their tables and figures, whichever way they come out. Until then no comparison between the designs is computed.
+**Slices did not win, and a larger code base did not help them.** On the small service they used slightly fewer tokens, on the large one slightly more. The fixed
+rule reads this as speaking against an advantage that grows with size. The forecast had said the opposite, so it failed.
+
+![Every session as a mark, with geometric means, for two tasks, three sizes and both designs](analysis/size-tokens.png)
+
+*Each mark is one session. Lines and numbers are geometric means. The two tasks disagree on the large service, so the average of both hides more than it shows.*
+
+**What slices save in source, they lose in the search.** On the large service the agent did read less than half as much source in slices. But it also received longer
+lists of files and more search results, and that used the saving up.
+
+![What reached the agent before its first edit, by kind, for both designs at three sizes](analysis/size-received.png)
+
+*The middle size holds the grown business area without the company around it. There the advantage in source is plain to see.*
+
+![Saving of slices with intervals at both sizes, for tokens, requests, output, price and duration](analysis/size-savings.png)
+
+*Left of zero means that slices cost more. Durations come from a loaded computer and are no evidence.*
+
+**It may be the names and not the architecture.** Slices repeat the name of a feature in folder and file, so their paths are far longer, and the agent pays for every path it is
+shown. A reviewer estimates that this alone could explain the difference. That is an [open question](questions/Q-0006.md) and the next experiment.
+
+All numbers are in the [tables](analysis/results/pilot.md), the outcome of every forecast is in [the record of the run](iterations/I-0002.md#result). A second series with navigation tools is running.
 
 ## Method
 
@@ -76,19 +100,26 @@ author of the layout rules knew the hypothesis. Token counts come from the clien
 
 ### What is happening now
 
-- No iteration has been closed yet.
+- Last closed iteration: [I-0002](iterations/I-0002.md) Does code size change what vertical slices save?
+  - Question: [Q-0005](questions/Q-0005.md) Does the saving of vertical slices over layers grow with the size of the code base?
+  - Decision: The hypothesis stays as written, because one configuration and two tasks cannot decide it.
+  - Direction of its changes: against
 - Under way: [I-0001](iterations/I-0001.md) Validate the experimental harness · running · on the branch `version/0.1`
-- Under way: [I-0002](iterations/I-0002.md) Does code size change what vertical slices save? · running · on the branch `version/0.1`
 - Under way: [I-0003](iterations/I-0003.md) Do navigation tools cut tokens on a large code base? · running · on the branch `version/0.1`
-- No additional question is ready for the project to take up unaided.
+- Recommended next: [Q-0006](questions/Q-0006.md) Do long paths explain why slices do not save tokens in a large code base?
+  - Needs: data
+  - To be worked on the branch `version/0.2`
 
 ### What stands
 
-1 claims stand: 1 assumed.
+4 claims stand: 1 assumed, 3 checked.
 
 No claim is derived yet.
 
 - [C-0001](claims/C-0001.md) · assumption, assumed · For each public operation the frozen Stockroom baselines return equivalent HTTP responses and observable inventory state given the same inputs.
+- [C-0002](claims/C-0002.md) · observation, checked · With Claude Code 2.1.358 and Claude Sonnet 5.6 at medium effort, on two local tasks of a generated C# service, the saving of vertical slices over layers in total tokens did not grow from about 180 to about 111,000 lines.
+- [C-0003](claims/C-0003.md) · observation, checked · On the generated service of about 111,000 lines, before its first edit on the local tasks L1 and L2, Claude Code with Claude Sonnet 5.6 received on average 6.2 thousand characters of source in vertical slices and 13.6 thousand in layers, b…
+- [C-0004](claims/C-0004.md) · observation, checked · With Claude Code 2.1.358 and Claude Sonnet 5.6 at medium effort, sessions on the same two local tasks used 2.5 times as many tokens in layers and 2.8 times as many in slices on a generated C# service of about 111,000 lines as on one of abo…
 
 ### What has been overturned
 
@@ -98,9 +129,8 @@ No claim is derived yet.
 
 | Needs | Open |
 | --- | --- |
-| data (the project can do these unaided) | T-0005 Close the measurement gaps found before calibration |
+| data (the project can do these unaided) | Q-0006 Do long paths explain why slices do not save tokens in a large code base?<br>T-0005 Close the measurement gaps found before calibration |
 | active I-0001 | Q-0002 Can we measure changes reliably in isolated workspaces? |
-| active I-0002 | Q-0005 Does the saving of vertical slices over layers grow with the size of the code base? |
 | active I-0003 | Q-0004 Can project tooling that describes and scaffolds features cut the tokens per feature? |
 | author | Q-0003 Can services of this size reveal a 20% token saving?<br>T-0002 Calibrate trial limits and freeze the comparison before paid runs<br>T-0006 Choose client settings and service size before the pilot |
 

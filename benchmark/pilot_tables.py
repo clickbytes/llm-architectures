@@ -83,6 +83,10 @@ def size_series(folder, draws):
     yield ""
     yield f"By the rule: **{found['verdict']}**."
     yield ""
+    yield "Each task alone, all tokens. This table was added after the result was known:"
+    yield from table(["Task", "Pairs", "Saving of slices, small", "Saving of slices, large", "Change in points", "Change of the log ratio, t interval"],
+                     [[task, row["pairs"], *(percent(row["saving"][size]) for size in row["sizes"]), percent(row["change_points"]).replace("%", ""),
+                       "{:.2f} ({:.2f} to {:.2f})".format(*row["change_log_t"])] for task, row in found["tasks"].items()])
     yield "Tokens at the large size over the small one: " + ", ".join(f"{name} {factor:.2f}" for name, factor in growth(sessions)) + "."
     yield ""
     for design, name in DESIGN.items():

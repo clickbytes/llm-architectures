@@ -8,13 +8,13 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 
 | | |
 | --- | --- |
-| Claims | 1: 1 assumed |
-| Questions | 4 open or proposed, of 5 |
+| Claims | 4: 1 assumed, 3 checked |
+| Questions | 4 open or proposed, of 6 |
 | Decisions | 4 in force, 1 superseded |
-| Iterations | 3: 3 running |
+| Iterations | 3: 2 running, 1 closed |
 | Sources | 14: 1 abstract, 13 extract |
 | Open tasks | 3, of which 2 are blocked or need outside input |
-| Changes, by the way each cut | 2 against, 1 for, 3 neutral |
+| Changes, by the way each cut | 4 against, 1 for, 4 neutral |
 
 ## What has been overturned
 
@@ -23,6 +23,9 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 ## What stands
 
 - [C-0001](../claims/C-0001.md) · assumption, assumed · For each public operation the frozen Stockroom baselines return equivalent HTTP responses and observable inventory state given the same inputs.
+- [C-0002](../claims/C-0002.md) · observation, checked · With Claude Code 2.1.358 and Claude Sonnet 5.6 at medium effort, on two local tasks of a generated C# service, the saving of vertical slices over layers in total tokens did not grow from about 180 to about 111,000 lines. It was 4% (95% interval 0% to 8%) at t…
+- [C-0003](../claims/C-0003.md) · observation, checked · On the generated service of about 111,000 lines, before its first edit on the local tasks L1 and L2, Claude Code with Claude Sonnet 5.6 received on average 6.2 thousand characters of source in vertical slices and 13.6 thousand in layers, but 23.9 thousand cha…
+- [C-0004](../claims/C-0004.md) · observation, checked · With Claude Code 2.1.358 and Claude Sonnet 5.6 at medium effort, sessions on the same two local tasks used 2.5 times as many tokens in layers and 2.8 times as many in slices on a generated C# service of about 111,000 lines as on one of about 180 lines, and ab…
 
 ## Open questions
 
@@ -31,12 +34,11 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
 | [Q-0003](../questions/Q-0003.md) | Can services of this size reveal a 20% token saving? | proposed | blocked · author | Measure the fixed overhead per request and the number of requests per session in E000. Compare them with the limits in the scale model. An overhead above 4.7k tokens per request rules out a 20% saving through one readin… |
 | [Q-0004](../questions/Q-0004.md) | Can project tooling that describes and scaffolds features cut the tokens per feature? | proposed | active · I-0003 | First an offline comparison without a model: tokens each tool prints for a card against tokens of the files it could replace, on the current services and on synthetically enlarged ones. Then a tool series on identical c… |
-| [Q-0005](../questions/Q-0005.md) | Does the saving of vertical slices over layers grow with the size of the code base? | proposed | active · I-0002 | The same tasks, client and model on both designs at two sizes, the present one and about 100,000 lines built by fixed rules. The answer is the change in the ratio of total tokens between slices and layers from small to… |
+| [Q-0006](../questions/Q-0006.md) | Do long paths explain why slices do not save tokens in a large code base? | proposed | actionable · data | The same tasks on the large slices with one file per feature directly in the folder of its area and short file names, with unchanged contents, against the present slices and layers. A saving of the short paths over the… |
 
 ## Iterations under way
 
 - [I-0001](../iterations/I-0001.md) · running · Validate the experimental harness · on Q-0002
-- [I-0002](../iterations/I-0002.md) · running · Does code size change what vertical slices save? · on Q-0005
 - [I-0003](../iterations/I-0003.md) · running · Do navigation tools cut tokens on a large code base? · on Q-0004
 
 ## Blocked tasks and tasks needing outside input

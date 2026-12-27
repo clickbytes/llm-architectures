@@ -5,7 +5,10 @@
 A small, preregistered experiment. A real coding agent gets the same tasks on the same C# service, built in two designs and
 at several sizes. Forecasts and the decision rule are committed before the sessions, and failed forecasts stay in the record.
 
-[Paper](build/paper.md) · [Forecasts and rule](iterations/I-0002.md) · [Tables](analysis/results) · [Method of the large services](benchmark/LARGE.md) · [Open questions](OPEN_QUESTIONS.md)
+> **So far:** no. On this service and with this agent, slices save source but not tokens, and growth does not change that in their favor.
+> One agent, two short tasks and generated code are a start and no verdict on architectures.
+
+[Paper](build/paper.md) · [Forecasts and rule](iterations/I-0002.md) · [Tables](analysis/results/pilot.md) · [Method of the large services](benchmark/LARGE.md) · [Open questions](OPEN_QUESTIONS.md)
 
 ## The question
 
@@ -40,7 +43,28 @@ repeat the name of a feature in folder, file and type. Which side wins depends o
 
 ## Results
 
-**The sessions are running.** This section will show their tables and figures, whichever way they come out. Until then no comparison between the designs is computed.
+**Slices did not win, and a larger code base did not help them.** On the small service they used slightly fewer tokens, on the large one slightly more. The fixed
+rule reads this as speaking against an advantage that grows with size. The forecast had said the opposite, so it failed.
+
+![Every session as a mark, with geometric means, for two tasks, three sizes and both designs](analysis/size-tokens.png)
+
+*Each mark is one session. Lines and numbers are geometric means. The two tasks disagree on the large service, so the average of both hides more than it shows.*
+
+**What slices save in source, they lose in the search.** On the large service the agent did read less than half as much source in slices. But it also received longer
+lists of files and more search results, and that used the saving up.
+
+![What reached the agent before its first edit, by kind, for both designs at three sizes](analysis/size-received.png)
+
+*The middle size holds the grown business area without the company around it. There the advantage in source is plain to see.*
+
+![Saving of slices with intervals at both sizes, for tokens, requests, output, price and duration](analysis/size-savings.png)
+
+*Left of zero means that slices cost more. Durations come from a loaded computer and are no evidence.*
+
+**It may be the names and not the architecture.** Slices repeat the name of a feature in folder and file, so their paths are far longer, and the agent pays for every path it is
+shown. A reviewer estimates that this alone could explain the difference. That is an [open question](questions/Q-0006.md) and the next experiment.
+
+All numbers are in the [tables](analysis/results/pilot.md), the outcome of every forecast is in [the record of the run](iterations/I-0002.md#result). A second series with navigation tools is running.
 
 ## Method
 

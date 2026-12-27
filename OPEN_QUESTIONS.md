@@ -26,14 +26,13 @@ Generated from the question records in `questions/`: where the thinking forks, w
 
 **What would close it.** First an offline comparison without a model: tokens each tool prints for a card against tokens of the files it could replace, on the current services and on synthetically enlarged ones. Then a tool series on identical code with the same tasks, as planned for E006 in STUDY.md. Only the second can show a saving.
 
-## Q-0005 · Does the saving of vertical slices over layers grow with the size of the code base?
+## Q-0006 · Do long paths explain why slices do not save tokens in a large code base?
 
-**Status:** proposed · **Needs:** data · [record](questions/Q-0005.md)
+**Status:** proposed · **Needs:** data · [record](questions/Q-0006.md)
 
-**Under way in:** I-0002
-
-**What would close it.** The same tasks, client and model on both designs at two sizes, the present one and about 100,000 lines built by fixed rules. The answer is the change in the ratio of total tokens between slices and layers from small to large.
+**What would close it.** The same tasks on the large slices with one file per feature directly in the folder of its area and short file names, with unchanged contents, against the present slices and layers. A saving of the short paths over the long ones supports naming. No saving in an interval that excludes 10% speaks for placement, or for the way an agent searches.
 
 ## Settled
 
 - [Q-0001](questions/Q-0001.md) · What is the hypothesis, stated so that an observation could refute it? · answered by D-0002
+- [Q-0005](questions/Q-0005.md) · Does the saving of vertical slices over layers grow with the size of the code base? · answered by I-0002, C-0002

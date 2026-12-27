@@ -8,11 +8,28 @@ clickbytes
 
 ## Abstract
 
-How many tokens does an autonomous coding agent consume to deliver a correct feature on a stable C# codebase? We propose a paired comparison across architectures using equivalent Stockroom services. Success requires acceptance and regression checks. We count unsuccessful attempts in total token expenditure and separate results by agent configuration. No measured outcomes are available yet.
+Vertical slices are said to suit coding agents because one feature lies in one place. We measured whether they save tokens compared with layers, and whether that saving
+grows with the code base. One agent, Claude Code with Claude Sonnet 5.6, solved the same tasks on a C# service in both designs, at about 180 and about 111,000 lines, in 232 graded
+sessions. Forecasts and the decision rule were committed first. Slices saved 4% (95% interval 0% to 8%) at the small size and -8% (-17% to 1%) at the large one, which speaks against an
+advantage that grows with size. The two deciding tasks pointed in opposite directions there. On the large service the agent read less than half as much source in slices but received more file lists and
+search results. Longer paths in slices may account for this, so the result may be about names and not about design. A session cost 2.5 to 2.8 times as much on the large service as on the small one. The code is
+generated, and one agent and two short tasks decide nothing about architectures in general.
 
-## 1. The hypothesis
+## 1. The question
 
-*Not yet written.* The formulation is kept in `HYPOTHESIS.md`; this section argues for it. Prose here explains and connects. It never adds a claim: a claim is a record, and the tables below are rendered from the records.
+A coding agent pays for every token it reads, and it pays again in each later request, because the
+whole conversation is sent every time. Advice on code structure for agents follows from this. Put
+all code of a feature in one place, and the agent reads less. Vertical slices do that. Layers spread
+one feature over an endpoint, a service and a repository.
+
+The project's hypothesis says that slices save at least 20% of the tokens per accepted local
+feature. Preparation for a test at the size of a demo service, about 200 lines, showed a problem. An agent can read
+all of such a service in one step, and then the design cannot matter much. The author of the project
+therefore asked whether the effect belongs to large code bases, where an agent has to find its way. This paper reports
+the first sessions with a real agent on that question.
+
+> Does the saving of vertical slices over layers grow when the code base grows from about 200 to
+> about 100,000 lines?
 
 ### 1.1 Decisions in force
 
@@ -23,15 +40,164 @@ How many tokens does an autonomous coding agent consume to deliver a correct fea
 | [D-0004](../decisions/D-0004.md) | Take the overhead limit from the source sizes of the frozen services | 2026-12-27 |
 | [D-0005](../decisions/D-0005.md) | Run the first agent sessions on two designs at two sizes with one client | 2026-12-27 |
 
-## 2. Claims and their evidence
+## 2. What was known
+
+Input dominates the bill. In agent runs on several benchmarks it makes up 97% to 99% of all tokens [@bai2026spend].
+On one of them, reading and searching took 76% [@wang2026swepruner]. Repeated runs of the same task differ widely: the most expensive
+one takes about twice the tokens of the cheapest [@bai2026spend]. Small samples therefore show large effects only.
+
+The closest study kept the agent and the tasks fixed and varied the code [@trivedi2026cleanliness]. In six pairs of
+repositories with equal architecture, cleaner code cost 7% to 8% fewer tokens at the same pass rate.
+Differences per task ran from -47% to +44%. Its authors knew of no earlier work with this approach.
+
+That slices suit agents has been stated without a measurement [@ustynov2026beyond]. A web search on 27 December 2026
+found opinions, one practitioner's report without sample sizes, and no controlled comparison of slices and layers. The queries are listed in the
+iteration record. This is a negative search result, not proof that none exists.
+
+## 3. Method
+
+### 3.1 The code
+
+The service is Stockroom, an HTTP service in C# on .NET 10 with a SQLite database. It has five routes for stock, reservations and
+their history. Two designs of it differ in placement only. In *layers* an operation runs from an endpoint file through a service file to a repository file,
+and each of these files holds all operations of its entity. In *slices* each feature has one file with its request, handler, SQL
+and route. The rules for both were fixed before the large code was written ([LARGE.md](../benchmark/LARGE.md)).
+
+| Size | Layers | Slices |
+|---|---|---|
+| small | 194 lines, 12 files | 159 lines, 7 files |
+| grown area | 912 lines, 16 files | 1,062 lines, 47 files |
+| large | 101,406 lines, 1,172 files | 120,594 lines, 4,441 files |
+
+The large service adds 63 business areas around the same inventory, and the inventory itself grows by the same rule from
+5 to 42 routes. One specification produces both designs. They answered 37,946 scripted requests alike. The middle size holds the
+grown inventory alone. It separates longer files from more files.
+
+### 3.2 The tasks
+
+The main tasks touch one feature. L1 adds a filter to the history route. L2 limits the size of a reservation. Four further cards, K1 and K2 across
+features and S1 and S2 with new logic, ran less often and are reported without a verdict. Each prompt states the requirement and the behavior
+to preserve, names routes but no files, asks for regression tests, and gives one command, `stockroom-test`, that builds the
+service and runs public and own tests.
+
+A session counts as accepted if its code builds and passes a hidden acceptance test and the regression probe, twice each, after the session has ended.
+The hidden test accepts the reference solution in both large designs and refuses the unchanged services.
+
+### 3.3 The agent
+
+Claude Code 2.1.358 with Claude Sonnet 5.6 at medium effort, without plugins, instructions files, memory or user settings. It
+can read, search and edit in its working directory and run `stockroom-test`. Every session starts in a fresh directory with a fresh
+conversation. It ran on the author's Windows computer under a subscription login, not in a container.
+
+### 3.4 Measure and rule
+
+The measure is the total of input and output tokens that the client reports for a session, with repeated input counted each time it is sent. Failed
+sessions stay in the sums. The saving of slices is one minus the ratio of geometric means, paired by task and repetition, with both tasks
+weighted equally. The size effect is the difference of the log ratios at the large and the small size. Its 95% interval comes from a bootstrap over pairs within each
+task, with a t interval beside it.
+
+The rule was fixed before the first session. An interval above zero supports a growing advantage of slices. An interval of the gain below 10
+percentage points speaks against one that matters. Anything else is inconclusive.
+
+The number of sessions rose from 10 to 20 per cell before the first of them, after a reviewer had simulated the power of
+the rule. Eight calibration sessions on another card came before and do not count.
+
+## 4. Results
+
+### 4.1 Slices did not gain from size
+
+All 232 planned sessions ran, for 21.58 USD at list prices. 231 were accepted, among them all 184 on L1 and L2. The one that failed was stopped by a time limit of
+the grader on a busy computer.
+The rule uses the 160 of those at the small and the large size.
+
+| Saving of slices in all tokens | Small | Large | Change in points |
+|---|---|---|---|
+| L1 and L2, 40 pairs | 4% (0% to 8%) | -8% (-17% to 1%) | -12 (-23 to 0) |
+| L1 alone, 20 pairs | -2% (-9% to 5%) | 7% (-5% to 18%) | 9 (-7 to 25) |
+| L2 alone, 20 pairs | 10% (4% to 14%) | -25% (-38% to -11%) | -34 (-50 to -18) |
+
+![All tokens of every session on L1 and L2 by size and design. Lines and numbers are geometric means.](../analysis/size-tokens.png)
+
+The interval of the change lies below a gain of 10 points. By the rule this speaks against an advantage of slices that grows with the
+code base in a way that matters. The estimate even points the other way, with an interval that ends at zero, so a disadvantage is likely but not
+established. All tables are in [pilot.md](../analysis/results/pilot.md).
+
+The rule judges both tasks together. The rows for each task were added after the result was known, and they disagree at the large size. L2 alone
+carries the verdict. The interval of the first row describes the spread between repetitions of these two tasks. It says nothing about a third task.
+
+### 4.2 What slices save in source they lose in the search
+
+![Characters that reached the agent before its first edit, means over L1 and L2.](../analysis/size-received.png)
+
+In the large service the agent received 6 thousand characters of source in slices and 14 thousand in layers. That is the advantage
+that the hypothesis is about, and it is there. But the agent also received 24 thousand characters of file lists and search results in slices,
+against 15 thousand in layers. Together both designs came to about the same, 32 and 31 thousand.
+
+The grown area alone, without the code around it, shows the advantage undiluted: 6 thousand characters of source against 16 thousand, and
+20% (8% to 31%) fewer tokens added before the first edit in 12 pairs. Even there slices saved no tokens overall, because the agent took more requests.
+
+This part was not forecast. It describes the sessions and explains them only as far as a count can.
+
+### 4.3 The names may matter more than the design
+
+Slices repeat the name of a feature in its folder and its file. A path of the large service has 72 characters on average in slices and 27 in layers, and
+the agent pays for each path in every list and search result, again with every later request. A reviewer recomputed the sessions with the paths
+shown to the agent cut to equal length. The saving of slices at the large size then became about 5% (-3% to 12%) instead of -8%. This estimate assumes that
+the agent would have done the same, and it was made after the result. If it is right, the series measured a naming convention.
+
+### 4.4 Size itself costs more than the design
+
+A code base 520 to 760 times as long made a session 2.5 times as expensive in layers and 2.8 times in slices. The number of requests rose from
+between 5 and 6 to about 9. Of the input on the large service, about 44% is the first context of 8 thousand tokens sent again with every
+request, and about half of all input is sent before the first edit.
+
+### 4.5 Forecasts
+
+| Forecast, committed before the sessions | Outcome |
+|---|---|
+| Small: slices save between -5% and 10% | Held, 4% |
+| Small: most of the service is read before the first edit | Held, 56% in layers and 76% in slices, medians |
+| Large: slices save between 5% and 25% | Failed, -8% |
+| Large sessions use less than twice the tokens of small ones | Failed, 2.5 and 2.8 times |
+| At least 90% accepted in every design and size | Held, the lowest is 51 of 52 |
+| The change in tokens before the first edit appears from small to the grown area | Failed. It appears there, 20 points, and is gone at the large size |
+| Tasks K1, K2, S1 and S2 show a smaller saving than L1 and L2 | Not decided, -9% against -8% at the large size in 12 pairs |
+
+## 5. Limits
+
+*One agent.* One client, one model and one effort level. Another model may search in another way, and how the agent
+searches decides most of the cost.
+
+*Names and placement together.* The two designs differ in placement and in the length of their paths. This series cannot separate them.
+
+*Generated code.* One specification and one generator wrote both large services. They are more regular than code written
+by many people over years. The number of operations per entity, 10 to 18, decides how long files in layers become. That number
+is a choice of this project. The author of the layout rules knew the hypothesis.
+
+*Two small tasks.* They disagree at the large size, so a third could turn the average either way. Both change a few lines in one place, and their text names the route. In both designs one precise search for
+the route finds the entry point. A ticket in the language of the business, without a route, could favor either design.
+
+*No guide to the code.* Real repositories often tell an agent where things are. These sessions had no such file.
+
+*The host.* Sessions ran on a Windows computer that was busy with other sessions, so durations are rough. Usage
+comes from the client's own log. The client may read only its working directory. Every session tried to read the script behind
+`stockroom-test` or to run a shell loop, and was refused, usually once.
+
+*What a token is worth.* The measure counts each token once, although repeated input costs a tenth of new input at list prices.
+The table therefore shows the price as well.
+
+## 6. Claims and their evidence
 
 Every claim of this paper is listed here with its type, its status, whether it was found before in the literature, and whether its statement was compared with the source it cites. A claim that turned out wrong stays in the table as `refuted` or `withdrawn`.
 
 | Id | Claim | Type | Status | Novelty | Against its source |
 | --- | --- | --- | --- | --- | --- |
 | [C-0001](../claims/C-0001.md) | Pilot baselines expose equivalent behavior | assumption | assumed | unknown | not compared |
+| [C-0002](../claims/C-0002.md) | Slices showed no token saving over layers that grows with the code base, in one agent configuration | observation | checked | unknown | not compared |
+| [C-0003](../claims/C-0003.md) | In a large service an agent reads less source in slices and more file lists and search results | observation | checked | unknown | not compared |
+| [C-0004](../claims/C-0004.md) | Local tasks cost 2.5 to 2.8 times as many tokens at 111,000 lines as at 180, in one agent configuration | observation | checked | unknown | not compared |
 
-## 3. What is open
+## 7. What is open
 
 The questions this work has not settled, each with what would close it and what it needs.
 
@@ -40,4 +206,4 @@ The questions this work has not settled, each with what would close it and what 
 | [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
 | [Q-0003](../questions/Q-0003.md) | Can services of this size reveal a 20% token saving? | proposed | blocked · author | Measure the fixed overhead per request and the number of requests per session in E000. Compare them with the limits in the scale model. An overhead above 4.7k tokens per request rules out a 20% saving through one readin… |
 | [Q-0004](../questions/Q-0004.md) | Can project tooling that describes and scaffolds features cut the tokens per feature? | proposed | active · I-0003 | First an offline comparison without a model: tokens each tool prints for a card against tokens of the files it could replace, on the current services and on synthetically enlarged ones. Then a tool series on identical c… |
-| [Q-0005](../questions/Q-0005.md) | Does the saving of vertical slices over layers grow with the size of the code base? | proposed | active · I-0002 | The same tasks, client and model on both designs at two sizes, the present one and about 100,000 lines built by fixed rules. The answer is the change in the ratio of total tokens between slices and layers from small to… |
+| [Q-0006](../questions/Q-0006.md) | Do long paths explain why slices do not save tokens in a large code base? | proposed | actionable · data | The same tasks on the large slices with one file per feature directly in the folder of its area and short file names, with unchanged contents, against the present slices and layers. A saving of the short paths over the… |
