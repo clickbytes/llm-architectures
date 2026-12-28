@@ -4,12 +4,40 @@
 
 Generated from the question records in `questions/`: where the thinking forks, what would close each fork, and what it needs.
 
-## Q-0001 · What is the hypothesis, stated so that an observation could refute it?
+## Q-0002 · Can we measure changes reliably in isolated workspaces?
 
-**Status:** proposed · **Needs:** author · [record](questions/Q-0001.md)
+**Status:** proposed · **Needs:** data · [record](questions/Q-0002.md)
 
-**What would close it.** A formulation in HYPOTHESIS.md with its assumptions recorded as claims of type `assumption`, at least one claim that carries a filled `What would end it`, and a decision that adopts the formulation. It is closed by naming that decision in `answered_by`.
+**Under way in:** I-0001
+
+**What would close it.** Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison.
+
+## Q-0007 · Is it the route reader that saves tokens, or already the advice to look for the exact route?
+
+**Status:** proposed · **Needs:** data · [record](questions/Q-0007.md)
+
+**Under way in:** I-0005
+
+**What would close it.** The same tasks on the large services with three arms: no advice, two lines that ask for a search of the exact route, and `stockroom read`. The advice explains the saving if it comes within 10 points of the tool. The tool is needed if it saves clearly more than the advice. Then the same with tasks that describe the change in the language of the business and name no route.
+
+## Q-0008 · Does the choice between layers and slices matter for varied tasks that name no route?
+
+**Status:** proposed · **Needs:** data · [record](questions/Q-0008.md)
+
+**Under way in:** I-0007
+
+**What would close it.** Many tasks with one session per design instead of many repetitions of two. The task is the unit of the comparison. A saving of slices on local tasks needs an interval above zero, the lack of one that matters an interval below 10 points. The same tasks with an agent and a model of another vendor show whether the answer belongs to one product.
+
+## Q-0009 · Does the comparison of layers and slices change at 200,000 lines and more?
+
+**Status:** proposed · **Needs:** data · [record](questions/Q-0009.md)
+
+**What would close it.** 1. Without sessions: extend the specification beyond its 64 areas and, apart from that, enlarge the areas. Measure with the mechanical reader what each way of growing adds for both designs. 2. With sessions: varied tasks at the present size and at 200,000 lines or more, one session per task and design, under a forecast and a rule committed before. The answer is yes if the interval of the difference between the sizes excludes zero, and no if it excludes a change that matters. Size alone does not make the interval narrow, the number of tasks does. With the spread of the local tasks in I-0006, 0.318 on the log scale, a saving of 10% needs about 74 tasks for a power of 80%, one of 15% about 33 and one of 20% about 18. A session of I-0006 cost about 0.11 USD, so 74 tasks in two designs cost near 16 USD at one size. A difference between two sizes needs about twice as many tasks at each size if they are drawn separately.
 
 ## Settled
 
-- [Q-0002](questions/Q-0002.md) · Example: does the estimator reproduce its saved table from the seed? · answered by C-0001, I-0001
+- [Q-0001](questions/Q-0001.md) · What is the hypothesis, stated so that an observation could refute it? · answered by D-0002
+- [Q-0003](questions/Q-0003.md) · Can services of this size reveal a 20% token saving? · answered by I-0002, C-0002
+- [Q-0004](questions/Q-0004.md) · Can project tooling that describes and scaffolds features cut the tokens per feature? · answered by I-0003, C-0005, C-0006
+- [Q-0005](questions/Q-0005.md) · Does the saving of vertical slices over layers grow with the size of the code base? · answered by I-0002, C-0002
+- [Q-0006](questions/Q-0006.md) · Do long paths explain why slices do not save tokens in a large code base? · answered by I-0004

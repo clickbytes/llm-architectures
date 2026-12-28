@@ -1,4 +1,4 @@
-# Research Boilerplate: the hypothesis
+# LLM-Friendly Architectures: the hypothesis
 
 **Version:** 0.1.0
 
@@ -8,22 +8,20 @@ This file holds the current formulation and nothing else: no number that a recor
 
 ## Statement
 
-*Not yet written.* State what is proposed in a few sentences that an observation, a computation or a proof could count against. Q-0001 asks for it and T-0001 is the task.
+For each fixed coding agent configuration, organizing Stockroom by vertical slices instead of technical layers reduces total tokens per accepted local feature by at least 20% without reducing functional success by more than five percentage points. Measure the same changes on frozen cores.
 
 ## What is assumed
 
-Each assumption is a claim of type `assumption` with status `assumed`, kept apart from what is derived or computed. List their identifiers here once they exist.
+C-0001 requires behaviorally equivalent baselines. Only complete, consistently normalized usage within a fixed model supports a token comparison.
 
 ## What would refute it
 
-The observations that would end the hypothesis, as distinct from the ones that would end a single claim. Written before the results they concern, dated, and never reworded after a result without a decision saying so.
+A confirmatory interval excluding a 20% saving on the smaller-saving side or establishing a success loss above five points contradicts the prediction for that configuration. Intervals spanning the thresholds are inconclusive. The pilot alone cannot decide this.
 
 ## What is meant by the words
 
-Each term is defined once, where it is introduced. When a word has several meanings that the evidence can reach separately, name them here and make every claim say which one it reaches.
+An accepted feature passes compilation, hidden acceptance, regression, integrity and the time cap. Count all scored attempts in the token numerator, including failures. See [protocol](PILOT.md).
 
 ## What remains
 
-The queue of the programme: the open questions in the order they should be taken, each with the first step that would decide it. The full list is generated in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md); this section holds only the order and the reason for it.
-
-1. Q-0001: the first formulation.
+1. Q-0002 checks measurement readiness before agent comparisons.

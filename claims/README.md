@@ -6,5 +6,11 @@ One file per claim. A claim changes status, never statement; a wrong claim stays
 
 | Id | Claim | Type | Status | Novelty | Against its source |
 | --- | --- | --- | --- | --- | --- |
-| [C-0001](../claims/C-0001.md) | Example: the Monte Carlo estimator returns 3.14700 for pi at 100,000 draws with the fixed seed | computation | computed | known | not compared |
-| [C-0002](../claims/C-0002.md) | Example: Python's seeded generator returns the same sequence on every supported version | assumption | assumed | known | not compared |
+| [C-0001](../claims/C-0001.md) | Pilot baselines expose equivalent behavior | assumption | assumed | unknown | not compared |
+| [C-0002](../claims/C-0002.md) | Slices showed no token saving over layers that grows with the code base, in one agent configuration | observation | checked | unknown | not compared |
+| [C-0003](../claims/C-0003.md) | In a large service an agent reads less source in slices and more file lists and search results | observation | checked | unknown | not compared |
+| [C-0004](../claims/C-0004.md) | Local tasks cost 2.5 to 2.8 times as many tokens at 111,000 lines as at 180, in one agent configuration | observation | checked | unknown | not compared |
+| [C-0005](../claims/C-0005.md) | Printing the code of one route first cut the tokens of a session by 41% on large services, in one agent configuration | observation | checked | unknown | not compared |
+| [C-0006](../claims/C-0006.md) | Asking CodeGraph first saved no tokens on large services, in one agent configuration | observation | checked | unknown | not compared |
+| [C-0007](../claims/C-0007.md) | Shorter paths cut the tokens of a session by 10% in the large sliced service, in one agent configuration | observation | checked | unknown | not compared |
+| [C-0008](../claims/C-0008.md) | Over 18 local tasks told in business words no difference in tokens between slices and layers was shown, in one agent configuration | observation | checked | unknown | not compared |

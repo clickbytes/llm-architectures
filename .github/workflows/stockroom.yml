@@ -1,0 +1,58 @@
+name: Stockroom contract
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        design: [layered, vertical-slice, modular-monolith, moduleapps, reflective]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/checkout@v6
+        if: matrix.design == 'moduleapps'
+        with:
+          repository: ppotepa/ModuleApps
+          ref: a1f8b2d422f830d6a14cd0f97d76b912e9f41f88
+          path: external/moduleapps
+          persist-credentials: false
+      - name: Build pinned framework packages
+        if: matrix.design == 'moduleapps'
+        working-directory: external/moduleapps
+        shell: pwsh
+        run: ./tools/Pack.ps1 -Output "$env:RUNNER_TEMP/feed"
+      - name: Check HTTP behavior and restart persistence
+        env:
+          DESIGN: ${{ matrix.design }}
+        run: |
+          publish_dir="$(mktemp -d "$RUNNER_TEMP/stockroom-publish.XXXXXX")"
+          trap 'rm -rf -- "$publish_dir"' EXIT
+          mkdir -p "$RUNNER_TEMP/feed"
+          dotnet publish "implementations/dotnet/$DESIGN/Stockroom.csproj" -c Release \
+            --artifacts-path "$publish_dir/artifacts" \
+            -p:RestoreAdditionalProjectSources="$RUNNER_TEMP/feed" -o "$publish_dir/app"
+          python benchmark/baseline.py --port 5094 --app "$publish_dir/app/Stockroom.dll"
+
+  command:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Try the stockroom command on copies of the services
+        run: |
+          dotnet publish implementations/cli/stockroom.csproj -c Release \
+            --artifacts-path "$RUNNER_TEMP/artifacts" -o "$RUNNER_TEMP/stockroom"
+          python -B implementations/cli/check.py "$RUNNER_TEMP/stockroom/stockroom.dll"

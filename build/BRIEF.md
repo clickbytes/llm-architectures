@@ -8,39 +8,66 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 
 | | |
 | --- | --- |
-| Claims | 2: 1 assumed, 1 computed |
-| Questions | 1 open or proposed, of 2 |
-| Decisions | 1 in force, 0 superseded |
-| Iterations | 1: 1 closed |
-| Sources | 1: 1 not read |
-| Open tasks | 1, of which 1 are blocked or need outside input |
-| Changes, by the way each cut | 0 against, 0 for, 1 neutral |
+| Claims | 8: 1 assumed, 7 checked |
+| Questions | 4 open or proposed, of 9 |
+| Decisions | 5 in force, 1 superseded |
+| Iterations | 7: 1 planned, 2 running, 4 closed |
+| Sources | 14: 1 abstract, 13 extract |
+| Open tasks | 4, of which 3 are blocked or need outside input |
+| Changes, by the way each cut | 7 against, 2 for, 6 neutral |
 
 ## What has been overturned
 
-Nothing yet.
+- [D-0003](../decisions/D-0003.md) · superseded by D-0004 · Measure the fixed session overhead before enlarging the services
 
 ## What stands
 
-- [C-0001](../claims/C-0001.md) · computation, computed · With seed 20261203, the estimator in `analysis/example_estimate.py` returns 3.16800 at 1,000 draws, 3.16720 at 10,000 and 3.14700 at 100,000. The last differs from pi by 0.0054, about one standard error (0.0052) of an estimate from 100,000 draws.
-- [C-0002](../claims/C-0002.md) · assumption, assumed · `random.Random(seed).random()` returns the same sequence of floats for the same seed on every Python version and platform this project supports, so a table computed from a seed can be compared with a saved one.
+- [C-0001](../claims/C-0001.md) · assumption, assumed · For each public operation the frozen Stockroom baselines return equivalent HTTP responses and observable inventory state given the same inputs.
+- [C-0002](../claims/C-0002.md) · observation, checked · With Claude Code 2.1.358 and Claude Sonnet 5.6 at medium effort, on two local tasks of a generated C# service, the saving of vertical slices over layers in total tokens did not grow from about 180 to about 111,000 lines. It was 4% (95% interval 0% to 8%) at t…
+- [C-0003](../claims/C-0003.md) · observation, checked · On the generated service of about 111,000 lines, before its first edit on the local tasks L1 and L2, Claude Code with Claude Sonnet 5.6 received on average 6.2 thousand characters of source in vertical slices and 13.6 thousand in layers, but 23.9 thousand cha…
+- [C-0004](../claims/C-0004.md) · observation, checked · With Claude Code 2.1.358 and Claude Sonnet 5.6 at medium effort, sessions on the same two local tasks used 2.5 times as many tokens in layers and 2.8 times as many in slices on a generated C# service of about 111,000 lines as on one of about 180 lines, and ab…
+- [C-0005](../claims/C-0005.md) · observation, checked · On two small changes whose text names the route, in two generated C# services of about 100,000 and 120,000 lines, telling Claude Code 2.1.358 with Claude Sonnet 5.6 to run `stockroom read` with that route before opening files reduced the total tokens of a ses…
+- [C-0006](../claims/C-0006.md) · observation, checked · On the same tasks and services, telling Claude Code 2.1.358 with Claude Sonnet 5.6 to run `codegraph explore` (CodeGraph 1.6.7) before opening files did not reduce the total tokens of a session. The saving was -9% (95% interval -23% to 2%) in 32 pairs, with 1…
+- [C-0007](../claims/C-0007.md) · observation, checked · On two small changes whose text names the route, in one generated C# service of about 120,000 lines in vertical slices, moving every feature from `Features/AREA/FEATURE/FEATUREHandler.cs` to `Features/AREA/FEATURE.cs` with unchanged contents reduced the total…
+- [C-0008](../claims/C-0008.md) · observation, checked · On 18 changes that each concern one feature, drawn from 18 business areas of a generated C# service of about 100,000 lines in layers and 120,000 in slices and told without route, file or class except the address of a new report, Claude Code 2.1.358 with Claud…
 
 ## Open questions
 
 | Id | Question | Status | Needs or iteration | What would close it |
 | --- | --- | --- | --- | --- |
-| [Q-0001](../questions/Q-0001.md) | What is the hypothesis, stated so that an observation could refute it? | proposed | blocked · author | A formulation in HYPOTHESIS.md with its assumptions recorded as claims of type `assumption`, at least one claim that carries a filled `What would end it`, and a decision that adopts the formulation. It is closed by nami… |
+| [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
+| [Q-0007](../questions/Q-0007.md) | Is it the route reader that saves tokens, or already the advice to look for the exact route? | proposed | active · I-0005 | The same tasks on the large services with three arms: no advice, two lines that ask for a search of the exact route, and `stockroom read`. The advice explains the saving if it comes within 10 points of the tool. The too… |
+| [Q-0008](../questions/Q-0008.md) | Does the choice between layers and slices matter for varied tasks that name no route? | proposed | active · I-0007 | Many tasks with one session per design instead of many repetitions of two. The task is the unit of the comparison. A saving of slices on local tasks needs an interval above zero, the lack of one that matters an interval… |
+| [Q-0009](../questions/Q-0009.md) | Does the comparison of layers and slices change at 200,000 lines and more? | proposed | actionable · data | 1. Without sessions: extend the specification beyond its 64 areas and, apart from that, enlarge the areas. Measure with the mechanical reader what each way of growing adds for both designs. 2. With sessions: varied task… |
 
 ## Iterations under way
 
-None.
+- [I-0001](../iterations/I-0001.md) · running · Validate the experimental harness · on Q-0002
+- [I-0005](../iterations/I-0005.md) · planned · Does the advice to look for the exact route do what the route reader does? · on Q-0007
+- [I-0007](../iterations/I-0007.md) · running · Does a second agent from another vendor see the same difference between layers and slices? · on Q-0008
 
 ## Blocked tasks and tasks needing outside input
 
-- [T-0001](../tasks/T-0001.md) · decide · needs author · Write the first formulation of the hypothesis and choose the question of the first iteration
+- [T-0002](../tasks/T-0002.md) · decide · needs author · Calibrate trial limits and freeze the comparison before paid runs
+- [T-0006](../tasks/T-0006.md) · decide · needs author · Choose client settings and service size before the pilot
+- [T-0007](../tasks/T-0007.md) · decide · needs author · Decide how sessions with a second agent are paid for
 
 ## Latest released changes
 
-**0.1.0 (2026-12-03)**
+**0.1.0 (2026-12-28)**
 
-- [neutral] The repository starts from the research boilerplate: records, one validator, generated views (D-0001). `main` is an index and each iteration is one branch `version/0.Y`; the README is compiled from the records and `VERSIONS.md` lists the released versions.
+- [against] First sessions with a real agent, 232 of them. Slices saved 4% of the tokens at 180 lines and -8% at 111,000, so size does not bring their advantage out. This overturns the forecast of 5% to 25% and the idea that small services hide the effect.
+- [against] In the large service an agent reads less than half as much source in slices, and file lists and search results use that saving up. Long paths may be the reason.
+- [for] On the large services a command that prints the code of one route cut the tokens of a session by 41% (33% to 48%) in both designs. The forecast of 20% to 45% held. The tasks name the route, which is its best case.
+- [against] Over 18 local tasks told in business words no saving of slices was shown, 1% (-16% to 15%). Inconclusive by the rule. The 20% of the hypothesis lie outside the interval, but inside it without the four tasks that add a report, 10% (-4% to 22%). This weakens the objection that all results rest on two tasks.
+- [neutral] For changes that spread over several features the estimate of 3% (-23% to 23%) missed the forecast of a loss of 5% to 35%. Six tasks cannot exclude a loss of up to 23%.
+- [neutral] Shorter paths with unchanged contents cut the tokens of slices by 10% (1% to 18%). On L2, where slices had lost, they regained about half. Against layers the result is undecided, 3% (-7% to 12%).
+- [against] Fresh sessions repeat the size result in the large service: -8% (-20% to 1%), again with the loss on L2.
+- [against] CodeGraph saved no tokens there (-9%, -23% to 2%). Its first answer never showed the method to change.
+- [neutral] The two deciding tasks disagree at the large size, 7% and -25%. A comparison of designs needs more tasks before more repetitions.
+- [neutral] The four services agree on 220 HTTP steps on Windows and Linux. Before the repairs ModuleApps returned other field names, and no service could start in the trial container.
+- [for] The layered service now keeps its rules in services, so its patches for L1 and L2 touch 652 tokens of source against 444 in slices. Before that, layers led with 323. One moved class changed the gap from 546 to 208, so this follows a layout more than an architecture.
+- [against] Client overhead is measured at 4.4k to 12.3k tokens per request without the prompt. A 20% saving through one reading of the source is out of reach for Codex and an extreme case for Claude Code. This overturns the forecast of 8k to 20k for Claude Code.
+- [neutral] A model prices six ways of reading at the measured overhead. With 8 working requests slices save 1% to 3% on local changes if the whole service is opened at once, 10% to 16% if names are followed from file to file, and 27% if each request opens one file. This was computed before the first session with an agent.
+- [against] At the present size reading a whole service at once is cheaper than following names, and then the design hardly shows. The pilot may show no difference because its services are small.
+- [neutral] CodeGraph, RTK and a reflective command print less than the source they replace, but none can save much at this size. Three forecasts about CodeGraph and RTK failed.

@@ -1,0 +1,11 @@
+using Warehouse;
+using History;
+using Reservations;
+Storage.Initialize();
+var app = WebApplication.CreateBuilder(args).Build();
+app.MapGet("/stock/{sku}", (string sku) => WarehouseApi.Execute(new Lookup(sku)).Http());
+app.MapGet("/history", () => HistoryApi.Execute(new ListHistory()).Http());
+app.MapPost("/reservations", (ReservationInput input) => ReservationsApi.Execute(new Reserve(input)).Http());
+app.MapPost("/reservations/{id:long}/cancel", (long id) => ReservationsApi.Execute(new Complete(id, false)).Http());
+app.MapPost("/reservations/{id:long}/dispatch", (long id) => ReservationsApi.Execute(new Complete(id, true)).Http());
+app.Run();

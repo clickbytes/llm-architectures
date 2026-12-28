@@ -6,11 +6,13 @@ Generated from the task records in `tasks/`. A task is made with `python researc
 
 ## Needs a decision
 
-- [T-0001](tasks/T-0001.md) · Write the first formulation of the hypothesis and choose the question of the first iteration · needs author · raised in 0.1.0
+- [T-0002](tasks/T-0002.md) · Calibrate trial limits and freeze the comparison before paid runs · needs author · raised in 0.1.0
+- [T-0006](tasks/T-0006.md) · Choose client settings and service size before the pilot · needs author · raised in 0.1.0
+- [T-0007](tasks/T-0007.md) · Decide how sessions with a second agent are paid for · needs author · raised in 0.1.0
 
 ## Work the project can do unaided
 
-Nothing.
+- [T-0005](tasks/T-0005.md) · Close the measurement gaps found before calibration · needs data · raised in 0.1.0
 
 ## Work that needs someone or something outside
 
@@ -22,4 +24,4 @@ Nothing.
 
 ## Closed
 
-None.
+3 done.
