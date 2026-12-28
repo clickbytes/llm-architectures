@@ -118,7 +118,7 @@ author of the layout rules knew the hypothesis. Token counts come from the clien
 
 ## State of the research
 
-**Version 0.1.0**, in progress, draft: this is not a release. No version has been released yet.
+**Version 0.1.0**, released 2026-12-28.
 
 ### What is happening now
 
@@ -162,7 +162,9 @@ No claim is derived yet.
 
 ### Recent versions
 
-No version has been released yet.
+| Version | Released | Iteration | Question | Decision | Formulation changed | Cut | Tag | Release |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.1.0 | 2026-12-28 | [I-0002](iterations/I-0002.md) | Q-0005 Does the saving of vertical slices over layers grow with the size of the code base? | The hypothesis stays as written, because one configuration and two tasks cannot decide it. | yes | against | [v0.1.0](https://github.com/clickbytes/llm-architectures/tree/v0.1.0) | [notes](https://github.com/clickbytes/llm-architectures/releases/tag/v0.1.0) |
 
 ## Reproduce it
 
