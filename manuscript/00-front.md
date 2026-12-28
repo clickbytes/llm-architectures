@@ -12,5 +12,5 @@ Forecasts and the decision rule were committed first. Slices used 4% fewer token
 rule this speaks against an advantage that grows with size in a way that matters. The two deciding tasks pointed in opposite directions on the large service, so the average says little about other
 tasks. The agent did read less source in slices there, but it received longer file lists and more search results. Paths are longer in slices. With
 shorter paths and unchanged contents slices used 10% fewer tokens (1% to 18%) in a further series and stood level with layers. A session on the large service used 2.5 to 2.8 times as many tokens as on the small one. In a second series of 96 sessions on the large services, a command that prints the code on the path
-of one route cut the tokens by 41% (33% to 48%) in both designs alike, and a general code index saved none. So navigation mattered more than the design. The tasks name their route, which is the best case for such a
-command. The code is generated, and one agent and two short tasks decide nothing about architectures in general.
+of one route cut the tokens by 41% (33% to 48%) in both designs alike, and a general code index saved none. So navigation mattered more than the design. These tasks name their route, which is the best case for such a
+command. Over 18 further local tasks told in business words the designs came out level, 1% (-16% to 15%). The code is generated, and one agent and short tasks decide nothing about architectures in general.

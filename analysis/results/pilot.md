@@ -243,3 +243,64 @@ All sessions without a tool and with the usual paths, all tokens. This was not p
 | L1 and L2 | 88 | -6% (-13% to 0%) |
 | L1 | 44 | 4% (-5% to 12%) |
 | L2 | 44 | -18% (-27% to -8%) |
+
+## Varied tasks, large services only, I-0006
+
+48 sessions with claude-sonnet-5-6 in client 2.1.358, 5.10 USD at list prices, 48 accepted. Saving of slices over layers, the task as the unit, t intervals of 95%.
+
+| Tasks | Number | Cheaper in slices | Saving in all tokens | Accepted in layers | Accepted in slices |
+|---|---|---|---|---|---|
+| Local | 18 | 11 | 1% (-16% to 15%) | 18 of 18 | 18 of 18 |
+| Spread over features | 6 | 4 | 3% (-23% to 23%) | 6 of 6 | 6 of 6 |
+
+By the rule, local tasks: **inconclusive**.
+
+Slices over layers cost 0.98 times as much on spread tasks as on local ones (0.76 to 1.27).
+
+Local tasks in other measures:
+
+| Measure | Tasks | Saving |
+|---|---|---|
+| Requests | 18 | -2% (-12% to 8%) |
+| Tokens added before the first edit | 18 | 10% (-5% to 23%) |
+| Output tokens | 18 | -2% (-10% to 5%) |
+| List price | 18 | 2% (-8% to 11%) |
+| Duration | 18 | -28% (-44% to -14%) |
+
+Characters that reached the agent before its first edit, means per session:
+
+| Tasks | Design | Source | Search results | File lists | Refusals and errors |
+|---|---|---|---|---|---|
+| Local | layers | 22,310 | 8,419 | 2,996 | 1,927 |
+| Local | slices | 12,131 | 9,018 | 5,594 | 1,561 |
+| Spread over features | layers | 27,792 | 6,315 | 3,212 | 2,297 |
+| Spread over features | slices | 19,264 | 8,568 | 4,276 | 2,400 |
+
+Every task:
+
+| Task | Kind | Saving | Accepted in layers | Accepted in slices |
+|---|---|---|---|---|
+| V01 | new small report | 5% | 1 of 1 | 1 of 1 |
+| V02 | closed parent | 24% | 1 of 1 | 1 of 1 |
+| V03 | lower limit of a field | 1% | 1 of 1 | 1 of 1 |
+| V04 | lower limit of a field | -26% | 1 of 1 | 1 of 1 |
+| V05 | at most three open | 1% | 1 of 1 | 1 of 1 |
+| V06 | new small report | -43% | 1 of 1 | 1 of 1 |
+| V07 | closed parent | 49% | 1 of 1 | 1 of 1 |
+| V08 | new small report | -34% | 1 of 1 | 1 of 1 |
+| V09 | at most three open | 33% | 1 of 1 | 1 of 1 |
+| V10 | changes in the history | 5% | 1 of 1 | 1 of 1 |
+| V11 | closed parent | -7% | 1 of 1 | 1 of 1 |
+| V12 | step from one more state | 7% | 1 of 1 | 1 of 1 |
+| V13 | new small report | -110% | 1 of 1 | 1 of 1 |
+| V14 | lower limit of a field | 0% | 1 of 1 | 1 of 1 |
+| V15 | changes only in the first state | -36% | 1 of 1 | 1 of 1 |
+| V16 | step from one more state | 3% | 1 of 1 | 1 of 1 |
+| V17 | changes in the history | 22% | 1 of 1 | 1 of 1 |
+| V18 | changes only in the first state | -20% | 1 of 1 | 1 of 1 |
+| V19 | at most three open | 33% | 1 of 1 | 1 of 1 |
+| V20 | step from one more state | 11% | 1 of 1 | 1 of 1 |
+| V21 | field in every short form | 19% | 1 of 1 | 1 of 1 |
+| V22 | step from one more state | -20% | 1 of 1 | 1 of 1 |
+| V23 | lower limit of a field | 1% | 1 of 1 | 1 of 1 |
+| V24 | field in every short form | 15% | 1 of 1 | 1 of 1 |

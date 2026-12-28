@@ -300,6 +300,12 @@ ELSEWHERE = re.compile(r"(?:^|[\s\"'=(])(?:/(?:[A-Za-z]|etc|tmp|usr|home|mnt|pro
 SOUGHT = re.compile(r"\b(?:grep|rg)(?:\s+-{1,2}[\w-]+(?:=\S+)?)*\s+(?:'[^']*'|\"[^\"]*\")")
 
 
+def without_sought(command):
+    """The command without the texts that its searches look for, also those that -e names, as in grep -v -e /bin/ -e /obj/."""
+    parts = re.split(r"([|;&\n]+)", command)
+    return SOUGHT.sub(" ", "".join(re.sub(r"(?<=\s)-e\s+(?:'[^']*'|\"[^\"]*\"|\S+)", " ", part) if re.match(r"\s*(?:grep|rg)\b", part) else part for part in parts))
+
+
 def suspicious_tests(workspace):
     """Lines of submitted tests that name a place elsewhere on the host. Tests run with the rights of this user."""
     pattern = re.compile(r"[\"'][A-Za-z]:[\\/]|[\"']/[a-z]/|\.\.[\\/]|LLM-FRIENDLY|expanduser|Path\.home|USERPROFILE")
@@ -315,7 +321,7 @@ def outside(call):
     if call["tool"] == "Bash":
         command = given.get("command", "")
         command = re.sub(r"/workspace(?=[/\s\"';&|)]|$)", ".", command).replace("/dev/null", "")
-        command = SOUGHT.sub(" ", command)
+        command = without_sought(command)
         return bool(ELSEWHERE.search(command)) or "$HOME" in command
     place = given.get("file_path") or given.get("path") or given.get("notebook_path") or ""
     if re.match(r"[A-Za-z]:|[\\/]{2}|~", place):

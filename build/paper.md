@@ -14,8 +14,8 @@ Forecasts and the decision rule were committed first. Slices used 4% fewer token
 rule this speaks against an advantage that grows with size in a way that matters. The two deciding tasks pointed in opposite directions on the large service, so the average says little about other
 tasks. The agent did read less source in slices there, but it received longer file lists and more search results. Paths are longer in slices. With
 shorter paths and unchanged contents slices used 10% fewer tokens (1% to 18%) in a further series and stood level with layers. A session on the large service used 2.5 to 2.8 times as many tokens as on the small one. In a second series of 96 sessions on the large services, a command that prints the code on the path
-of one route cut the tokens by 41% (33% to 48%) in both designs alike, and a general code index saved none. So navigation mattered more than the design. The tasks name their route, which is the best case for such a
-command. The code is generated, and one agent and two short tasks decide nothing about architectures in general.
+of one route cut the tokens by 41% (33% to 48%) in both designs alike, and a general code index saved none. So navigation mattered more than the design. These tasks name their route, which is the best case for such a
+command. Over 18 further local tasks told in business words the designs came out level, 1% (-16% to 15%). The code is generated, and one agent and short tasks decide nothing about architectures in general.
 
 ## 1. The question
 
@@ -249,6 +249,26 @@ File lists and search results before the first edit fell by 20% and not by the e
 
 The last line of the table repeats the large cells of the size series with fresh sessions and finds the same average and the same loss on L2. All 88 pairs of the three series together, which was not planned, give -6% (-13% to 0%), 4% on L1 and -18% on L2.
 
+### 5.3 Many tasks without a route
+
+Everything above rests on two tasks that name their route. For the last series the generator supplied 24 different tasks from 24 business areas. Each changes one rule of the specification. The card says in two or three sentences what the business wants and names no
+route, file or class, except the address of a new report. The generator also wrote the solved service in both designs, and a submission had to answer 529 to 731 requests like it. Eighteen tasks are local, they concern one feature. Six spread
+over several features of one business object, so the solution touches three to five slices but only one or two files in layers. One session per task and design, 48 in all, with the task as the unit and a t interval
+([I-0006](../iterations/I-0006.md)).
+
+| Tasks | Number | Cheaper in slices | Saving of slices in all tokens |
+|---|---|---|---|
+| Local | 18 | 11 | 1% (-16% to 15%) |
+| Spread over features | 6 | 4 | 3% (-23% to 23%) |
+
+![Tokens of slices against layers for every task, by kind of task. Lines show the mean of a group with its interval.](../analysis/varied-tokens.png)
+
+By the rule the local tasks are inconclusive. The 20% that the hypothesis asks for lies outside the interval. The forecast for local tasks, 0% to 15%, held at its lower end. The forecast that slices cost 5% to 35% more on the spread tasks failed. All 48
+solutions were accepted, so no agent missed one of the places it had to change.
+
+Single tasks range from half to twice the tokens. Three of the four new reports cost much more in slices. That was not planned to be compared and rests on one session per task and design. The agent again read less source in slices before its first edit, 12 against 22
+thousand characters on local tasks, and got longer lists.
+
 ## 6. Limits
 
 *One agent.* One client, one model and one effort level. Another model may search in another way, and the way an agent
@@ -261,8 +281,8 @@ one direction only: its variant also has one folder less per feature.
 by many people over years. The number of operations per entity, 10 to 18, decides how long files in layers become. That number
 is a choice of this project. The author of the layout rules knew the hypothesis.
 
-*Two small tasks.* They disagree at the large size, so a third could turn the average either way. Both change a few lines in one place, and their text names the route. In both designs one precise search for
-the route finds the entry point. A ticket in the language of the business, without a route, could favor either design.
+*Few and small tasks.* The size, tool and path series rest on two tasks that disagree at the large size and name their route, so one precise search finds the entry point in both designs. The varied series has 24 tasks without a route, but one session
+per task and design, and its tasks come from the generator that wrote the service. All of them change a few lines.
 
 *The best case for a route reader.* The tasks name the route exactly, and `stockroom read` was written in this project for this kind of service. A task without a route gives it no starting point.
 It shows no callers, which these tasks would not reveal as harm.
@@ -289,6 +309,7 @@ Every claim of this paper is listed here with its type, its status, whether it w
 | [C-0005](../claims/C-0005.md) | Printing the code of one route first cut the tokens of a session by 41% on large services, in one agent configuration | observation | checked | unknown | not compared |
 | [C-0006](../claims/C-0006.md) | Asking CodeGraph first saved no tokens on large services, in one agent configuration | observation | checked | unknown | not compared |
 | [C-0007](../claims/C-0007.md) | Shorter paths cut the tokens of a session by 10% in the large sliced service, in one agent configuration | observation | checked | unknown | not compared |
+| [C-0008](../claims/C-0008.md) | Over 18 local tasks told in business words slices and layers used about the same tokens, in one agent configuration | observation | checked | unknown | not compared |
 
 ## 8. What is open
 
@@ -298,4 +319,4 @@ The questions this work has not settled, each with what would close it and what 
 | --- | --- | --- | --- | --- |
 | [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
 | [Q-0007](../questions/Q-0007.md) | Is it the route reader that saves tokens, or already the advice to look for the exact route? | proposed | active · I-0005 | The same tasks on the large services with three arms: no advice, two lines that ask for a search of the exact route, and `stockroom read`. The advice explains the saving if it comes within 10 points of the tool. The too… |
-| [Q-0008](../questions/Q-0008.md) | Does the choice between layers and slices matter for varied tasks that name no route? | proposed | active · I-0006, I-0007 | Many tasks with one session per design instead of many repetitions of two. The task is the unit of the comparison. A saving of slices on local tasks needs an interval above zero, the lack of one that matters an interval… |
+| [Q-0008](../questions/Q-0008.md) | Does the choice between layers and slices matter for varied tasks that name no route? | proposed | active · I-0007 | Many tasks with one session per design instead of many repetitions of two. The task is the unit of the comparison. A saving of slices on local tasks needs an interval above zero, the lack of one that matters an interval… |

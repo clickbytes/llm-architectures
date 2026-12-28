@@ -5,9 +5,9 @@
 A small, preregistered experiment. A real coding agent gets the same tasks on the same C# service, built in two designs and
 at several sizes. Forecasts and the decision rule are committed before the sessions, and failed forecasts stay in the record.
 
-> **So far:** not shown. Over two tasks, slices used about as many tokens as layers at both sizes. With growth they lost ground on one task, and the other is undecided.
-> What did help, in both designs alike, was a command that shows the agent the code of one route.
-> One agent, two short tasks and generated code are a start and no verdict on architectures.
+> **So far:** not shown. Slices used about as many tokens as layers, over two tasks repeated often and over many different tasks told in business words.
+> What did help, in both designs alike, was a command that shows the agent the code of one route. Shorter paths helped slices a little.
+> One agent, short tasks and generated code are a start and no verdict on architectures.
 
 [Paper](build/paper.md) · [Forecasts and rule](iterations/I-0002.md) · [Tables](analysis/results/pilot.md) · [Method of the large services](benchmark/LARGE.md) · [Open questions](OPEN_QUESTIONS.md)
 
@@ -71,6 +71,13 @@ shown. In [an experiment of its own](iterations/I-0004.md#result) the same slice
 
 All numbers are in the [tables](analysis/results/pilot.md), the outcome of every forecast is in [the record of the run](iterations/I-0002.md#result).
 
+**Many tasks without a route gave the same picture.** In a later series every task came from another business area and said only what the business wants. On changes inside one feature the two designs came out level, although
+single tasks differed a lot. Changes that spread over several features did not cost slices more either, against the forecast.
+
+![Tokens of slices against layers for every task, by kind of task](analysis/varied-tokens.png)
+
+*Each mark is one task, solved once in each design. Left of the line slices used fewer tokens. Black lines are group means with their intervals.*
+
 **A tool that finds the right place helped more than either design.** In a second series the agent was told to call a tool before opening files. The project's own
 `stockroom read` prints only the methods on the path of one route and saved a large part of the tokens in both designs. CodeGraph, a general code index, saved requests but no tokens. Its answers were long, and
 the first one never showed the method to change.
@@ -95,15 +102,15 @@ flowchart LR
 | Part | Choice |
 |---|---|
 | Code | [Stockroom](implementations/dotnet/README.md), an inventory service in C#. The [large version](benchmark/LARGE.md) adds the rest of a company around it. Both designs answered the same scripted requests alike. |
-| Tasks | Two [changes inside one feature](benchmark/tasks.md) decide. Four further tasks run less often and get no verdict. |
+| Tasks | Two [changes inside one feature](benchmark/tasks.md), repeated often. Four further tasks run less often and get no verdict. A [later series](iterations/I-0006.md) draws many different tasks from the generator, one session per design. |
 | Agent | One configuration of Claude Code with Claude Sonnet, [pinned settings](benchmark/pins/claude-code.env), no plugins, no memory |
 | Measure | All input and output tokens of a session, failed sessions included |
 | Comparison | Pairs of sessions of the same task and repetition, geometric means, bootstrap intervals |
-| Second series | The same large services with [navigation tools](iterations/I-0003.md#result): the project's own `stockroom read` and CodeGraph |
+| Further series | The same large services with [navigation tools](iterations/I-0003.md#result), with [shorter paths](iterations/I-0004.md#result) and with [varied tasks](iterations/I-0006.md#result) |
 
 ## Limits
 
-AI models wrote the code, the analysis and the text under the author's direction, and separate instances reviewed them. No person has checked the analysis independently. One agent and one model. The large services come from a generator, so they are more regular than code grown over years. The tasks name the route they concern. The
+AI models wrote the code, the analysis and the text under the author's direction, and separate instances reviewed them. No person has checked the analysis independently. One agent and one model. The large services come from a generator, so they are more regular than code grown over years. The repeated tasks name the route they concern, the varied ones come from the generator of the service. The
 author of the layout rules knew the hypothesis. Token counts come from the client's own log.
 
 ## State of the research

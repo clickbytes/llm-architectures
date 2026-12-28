@@ -243,9 +243,18 @@ def varied_series(folder, prefix, title, iteration):
     yield "Local tasks in other measures:"
     yield from table(["Measure", "Tasks", "Saving"], [[MEASURE[row["measure"]], row["tasks"], percent(row["saving"])]
                                                       for row in found["measures"]["local"] if row])
+    if (folder / f"{prefix}-steps.csv").exists():
+        yield "Characters that reached the agent before its first edit, means per session:"
+        lines = []
+        for name, title in groups.items():
+            tasks = tuple(sorted({row["task"] for row in rows if row["group"] == name}))
+            with (folder / f"{prefix}-steps.csv").open(encoding="utf-8") as steps, (folder / f"{prefix}-sessions.csv").open(encoding="utf-8") as sessions:
+                lines += [[title, EVERY[row["design"]], *(f"{row['characters_' + kind]:,.0f}" for kind in ("read", "search", "list", "failed"))]
+                          for row in pilot_steps.report(steps, sessions, tasks)]
+        yield from table(["Tasks", "Design", "Source", "Search results", "File lists", "Refusals and errors"], lines)
     yield "Every task:"
     yield from table(["Task", "Kind", "Saving", "Accepted in layers", "Accepted in slices"], [
-        [task, KINDS[row["kind"]], f"{100 * row['saving']:.0f}%", *(f"{sum(row['accepted'][d])} of {len(row['accepted'][d])}"
+        [task, KINDS[row["kind"]], f"{round(100 * row['saving'])}%", *(f"{sum(row['accepted'][d])} of {len(row['accepted'][d])}"
                                                                      for d in (analysis.LAYERS, analysis.SLICES))]
         for task, row in found["tasks"].items()])
 

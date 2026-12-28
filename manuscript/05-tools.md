@@ -52,3 +52,23 @@ File lists and search results before the first edit fell by 20% and not by the e
 ![Characters that reached the agent before its first edit, means over L1 and L2.](../analysis/path-received.png)
 
 The last line of the table repeats the large cells of the size series with fresh sessions and finds the same average and the same loss on L2. All 88 pairs of the three series together, which was not planned, give -6% (-13% to 0%), 4% on L1 and -18% on L2.
+
+### 5.3 Many tasks without a route
+
+Everything above rests on two tasks that name their route. For the last series the generator supplied 24 different tasks from 24 business areas. Each changes one rule of the specification. The card says in two or three sentences what the business wants and names no
+route, file or class, except the address of a new report. The generator also wrote the solved service in both designs, and a submission had to answer 529 to 731 requests like it. Eighteen tasks are local, they concern one feature. Six spread
+over several features of one business object, so the solution touches three to five slices but only one or two files in layers. One session per task and design, 48 in all, with the task as the unit and a t interval
+([I-0006](../iterations/I-0006.md)).
+
+| Tasks | Number | Cheaper in slices | Saving of slices in all tokens |
+|---|---|---|---|
+| Local | 18 | 11 | 1% (-16% to 15%) |
+| Spread over features | 6 | 4 | 3% (-23% to 23%) |
+
+![Tokens of slices against layers for every task, by kind of task. Lines show the mean of a group with its interval.](../analysis/varied-tokens.png)
+
+By the rule the local tasks are inconclusive. The 20% that the hypothesis asks for lies outside the interval. The forecast for local tasks, 0% to 15%, held at its lower end. The forecast that slices cost 5% to 35% more on the spread tasks failed. All 48
+solutions were accepted, so no agent missed one of the places it had to change.
+
+Single tasks range from half to twice the tokens. Three of the four new reports cost much more in slices. That was not planned to be compared and rests on one session per task and design. The agent again read less source in slices before its first edit, 12 against 22
+thousand characters on local tasks, and got longer lists.

@@ -126,7 +126,8 @@ class EventTests(unittest.TestCase):
                                   "cd \"/workspace\" && ls -laR . | head 2>/dev/null": False, "cat /workspace/A.cs": False,
                                   "cd /workspace/../x": True,
                                   "ls -laR . | grep -v '/bin/\\|/obj/' | head -60; which stockroom-test": False,
-                                  "grep -v '/bin/' /etc/hosts": True, "grep -rn --include=*.cs \"/history\" /f/Build": True,
+                                  "grep -ril leaflet . | grep -v -e /bin/ -e /obj/": False, "ls; grep -v -e /bin/ -e '/tmp/' /etc/hosts": True,
+                                  "ls -e /bin/": True, "grep -v '/bin/' /etc/hosts": True, "grep -rn --include=*.cs \"/history\" /f/Build": True,
                                   "find . -path './Data/*' | head": False, "grep -rn '\"/history' .": False,
                                   "ls": False, "cat Data/X.cs | head -3": False, "stockroom-test": False}.items():
             self.assertEqual(pilot.outside(dict(tool="Bash", input=dict(command=command), worked=True)), expected, command)

@@ -6,9 +6,9 @@
 A small, preregistered experiment. A real coding agent gets the same tasks on the same C# service, built in two designs and
 at several sizes. Forecasts and the decision rule are committed before the sessions, and failed forecasts stay in the record.
 
-> **So far:** not shown. Over two tasks, slices used about as many tokens as layers at both sizes. With growth they lost ground on one task, and the other is undecided.
-> What did help, in both designs alike, was a command that shows the agent the code of one route.
-> One agent, two short tasks and generated code are a start and no verdict on architectures.
+> **So far:** not shown. Slices used about as many tokens as layers, over two tasks repeated often and over many different tasks told in business words.
+> What did help, in both designs alike, was a command that shows the agent the code of one route. Shorter paths helped slices a little.
+> One agent, short tasks and generated code are a start and no verdict on architectures.
 
 [Paper](build/paper.md) · [Forecasts and rule](iterations/I-0002.md) · [Tables](analysis/results/pilot.md) · [Method of the large services](benchmark/LARGE.md) · [Open questions](OPEN_QUESTIONS.md)
 
@@ -72,6 +72,13 @@ shown. In [an experiment of its own](iterations/I-0004.md#result) the same slice
 
 All numbers are in the [tables](analysis/results/pilot.md), the outcome of every forecast is in [the record of the run](iterations/I-0002.md#result).
 
+**Many tasks without a route gave the same picture.** In a later series every task came from another business area and said only what the business wants. On changes inside one feature the two designs came out level, although
+single tasks differed a lot. Changes that spread over several features did not cost slices more either, against the forecast.
+
+![Tokens of slices against layers for every task, by kind of task](analysis/varied-tokens.png)
+
+*Each mark is one task, solved once in each design. Left of the line slices used fewer tokens. Black lines are group means with their intervals.*
+
 **A tool that finds the right place helped more than either design.** In a second series the agent was told to call a tool before opening files. The project's own
 `stockroom read` prints only the methods on the path of one route and saved a large part of the tokens in both designs. CodeGraph, a general code index, saved requests but no tokens. Its answers were long, and
 the first one never showed the method to change.
@@ -96,15 +103,15 @@ flowchart LR
 | Part | Choice |
 |---|---|
 | Code | [Stockroom](implementations/dotnet/README.md), an inventory service in C#. The [large version](benchmark/LARGE.md) adds the rest of a company around it. Both designs answered the same scripted requests alike. |
-| Tasks | Two [changes inside one feature](benchmark/tasks.md) decide. Four further tasks run less often and get no verdict. |
+| Tasks | Two [changes inside one feature](benchmark/tasks.md), repeated often. Four further tasks run less often and get no verdict. A [later series](iterations/I-0006.md) draws many different tasks from the generator, one session per design. |
 | Agent | One configuration of Claude Code with Claude Sonnet, [pinned settings](benchmark/pins/claude-code.env), no plugins, no memory |
 | Measure | All input and output tokens of a session, failed sessions included |
 | Comparison | Pairs of sessions of the same task and repetition, geometric means, bootstrap intervals |
-| Second series | The same large services with [navigation tools](iterations/I-0003.md#result): the project's own `stockroom read` and CodeGraph |
+| Further series | The same large services with [navigation tools](iterations/I-0003.md#result), with [shorter paths](iterations/I-0004.md#result) and with [varied tasks](iterations/I-0006.md#result) |
 
 ## Limits
 
-AI models wrote the code, the analysis and the text under the author's direction, and separate instances reviewed them. No person has checked the analysis independently. One agent and one model. The large services come from a generator, so they are more regular than code grown over years. The tasks name the route they concern. The
+AI models wrote the code, the analysis and the text under the author's direction, and separate instances reviewed them. No person has checked the analysis independently. One agent and one model. The large services come from a generator, so they are more regular than code grown over years. The repeated tasks name the route they concern, the varied ones come from the generator of the service. The
 author of the layout rules knew the hypothesis. Token counts come from the client's own log.
 
 ## State of the research
@@ -113,19 +120,18 @@ author of the layout rules knew the hypothesis. Token counts come from the clien
 
 ### What is happening now
 
-- Last closed iteration: [I-0004](iterations/I-0004.md) Do short paths give slices their token saving back?
-  - Question: [Q-0006](questions/Q-0006.md) Do long paths explain why slices do not save tokens in a large code base?
-  - Decision: Q-0006 is answered.
+- Last closed iteration: [I-0006](iterations/I-0006.md) Do varied tasks in business language change the comparison of layers and slices?
+  - Question: [Q-0008](questions/Q-0008.md) Does the choice between layers and slices matter for varied tasks that name no route?
+  - Decision: With tasks that name no route the designs come out level, as with the two tasks before.
   - Direction of its changes: against
 - Under way: [I-0001](iterations/I-0001.md) Validate the experimental harness · running · on the branch `version/0.1`
 - Under way: [I-0005](iterations/I-0005.md) Does the advice to look for the exact route do what the route reader does? · planned · on the branch `version/0.1`
-- Under way: [I-0006](iterations/I-0006.md) Do varied tasks in business language change the comparison of layers and slices? · running · on the branch `version/0.1`
 - Under way: [I-0007](iterations/I-0007.md) Does a second agent from another vendor see the same difference between layers and slices? · running · on the branch `version/0.1`
 - No additional question is ready for the project to take up unaided.
 
 ### What stands
 
-7 claims stand: 1 assumed, 6 checked.
+8 claims stand: 1 assumed, 7 checked.
 
 No claim is derived yet.
 
@@ -136,6 +142,7 @@ No claim is derived yet.
 - [C-0005](claims/C-0005.md) · observation, checked · On two small changes whose text names the route, in two generated C# services of about 100,000 and 120,000 lines, telling Claude Code 2.1.358 with Claude Sonnet 5.6 to run `stockroom read` with that route before opening files reduced the t…
 - [C-0006](claims/C-0006.md) · observation, checked · On the same tasks and services, telling Claude Code 2.1.358 with Claude Sonnet 5.6 to run `codegraph explore` (CodeGraph 1.6.7) before opening files did not reduce the total tokens of a session.
 - [C-0007](claims/C-0007.md) · observation, checked · On two small changes whose text names the route, in one generated C# service of about 120,000 lines in vertical slices, moving every feature from `Features/AREA/FEATURE/FEATUREHandler.cs` to `Features/AREA/FEATURE.cs` with unchanged conten…
+- [C-0008](claims/C-0008.md) · observation, checked · On 18 changes that each concern one feature, drawn from 18 business areas of a generated C# service of about 100,000 lines in layers and 120,000 in slices and told without route, file or class except the address of a new report, Claude Cod…
 
 ### What has been overturned
 
@@ -148,7 +155,7 @@ No claim is derived yet.
 | data (the project can do these unaided) | T-0005 Close the measurement gaps found before calibration |
 | active I-0001 | Q-0002 Can we measure changes reliably in isolated workspaces? |
 | active I-0005 | Q-0007 Is it the route reader that saves tokens, or already the advice to look for the exact route? |
-| active I-0006, I-0007 | Q-0008 Does the choice between layers and slices matter for varied tasks that name no route? |
+| active I-0007 | Q-0008 Does the choice between layers and slices matter for varied tasks that name no route? |
 | author | T-0002 Calibrate trial limits and freeze the comparison before paid runs<br>T-0006 Choose client settings and service size before the pilot<br>T-0007 Decide how sessions with a second agent are paid for |
 
 ### Recent versions

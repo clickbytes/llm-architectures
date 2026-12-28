@@ -10,8 +10,8 @@ one direction only: its variant also has one folder less per feature.
 by many people over years. The number of operations per entity, 10 to 18, decides how long files in layers become. That number
 is a choice of this project. The author of the layout rules knew the hypothesis.
 
-*Two small tasks.* They disagree at the large size, so a third could turn the average either way. Both change a few lines in one place, and their text names the route. In both designs one precise search for
-the route finds the entry point. A ticket in the language of the business, without a route, could favor either design.
+*Few and small tasks.* The size, tool and path series rest on two tasks that disagree at the large size and name their route, so one precise search finds the entry point in both designs. The varied series has 24 tasks without a route, but one session
+per task and design, and its tasks come from the generator that wrote the service. All of them change a few lines.
 
 *The best case for a route reader.* The tasks name the route exactly, and `stockroom read` was written in this project for this kind of service. A task without a route gives it no starting point.
 It shows no callers, which these tasks would not reveal as harm.
