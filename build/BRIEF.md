@@ -9,8 +9,8 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | | |
 | --- | --- |
 | Claims | 8: 1 assumed, 7 checked |
-| Questions | 3 open or proposed, of 8 |
-| Decisions | 4 in force, 1 superseded |
+| Questions | 4 open or proposed, of 9 |
+| Decisions | 5 in force, 1 superseded |
 | Iterations | 7: 1 planned, 2 running, 4 closed |
 | Sources | 14: 1 abstract, 13 extract |
 | Open tasks | 4, of which 3 are blocked or need outside input |
@@ -38,6 +38,7 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | [Q-0002](../questions/Q-0002.md) | Can we measure changes reliably in isolated workspaces? | proposed | active · I-0001 | Run the eight calibration cells. Each must produce a trace, verifiable token totals, a terminal outcome and a reproducible grade. A missing capability blocks the token comparison. |
 | [Q-0007](../questions/Q-0007.md) | Is it the route reader that saves tokens, or already the advice to look for the exact route? | proposed | active · I-0005 | The same tasks on the large services with three arms: no advice, two lines that ask for a search of the exact route, and `stockroom read`. The advice explains the saving if it comes within 10 points of the tool. The too… |
 | [Q-0008](../questions/Q-0008.md) | Does the choice between layers and slices matter for varied tasks that name no route? | proposed | active · I-0007 | Many tasks with one session per design instead of many repetitions of two. The task is the unit of the comparison. A saving of slices on local tasks needs an interval above zero, the lack of one that matters an interval… |
+| [Q-0009](../questions/Q-0009.md) | Does the comparison of layers and slices change at 200,000 lines and more? | proposed | actionable · data | 1. Without sessions: extend the specification beyond its 64 areas and, apart from that, enlarge the areas. Measure with the mechanical reader what each way of growing adds for both designs. 2. With sessions: varied task… |
 
 ## Iterations under way
 

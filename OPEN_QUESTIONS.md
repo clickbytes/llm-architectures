@@ -28,6 +28,12 @@ Generated from the question records in `questions/`: where the thinking forks, w
 
 **What would close it.** Many tasks with one session per design instead of many repetitions of two. The task is the unit of the comparison. A saving of slices on local tasks needs an interval above zero, the lack of one that matters an interval below 10 points. The same tasks with an agent and a model of another vendor show whether the answer belongs to one product.
 
+## Q-0009 · Does the comparison of layers and slices change at 200,000 lines and more?
+
+**Status:** proposed · **Needs:** data · [record](questions/Q-0009.md)
+
+**What would close it.** 1. Without sessions: extend the specification beyond its 64 areas and, apart from that, enlarge the areas. Measure with the mechanical reader what each way of growing adds for both designs. 2. With sessions: varied tasks at the present size and at 200,000 lines or more, one session per task and design, under a forecast and a rule committed before. The answer is yes if the interval of the difference between the sizes excludes zero, and no if it excludes a change that matters. Size alone does not make the interval narrow, the number of tasks does. With the spread of the local tasks in I-0006, 0.318 on the log scale, a saving of 10% needs about 74 tasks for a power of 80%, one of 15% about 33 and one of 20% about 18. A session of I-0006 cost about 0.11 USD, so 74 tasks in two designs cost near 16 USD at one size. A difference between two sizes needs about twice as many tasks at each size if they are drawn separately.
+
 ## Settled
 
 - [Q-0001](questions/Q-0001.md) · What is the hypothesis, stated so that an observation could refute it? · answered by D-0002

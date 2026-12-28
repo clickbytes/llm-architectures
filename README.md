@@ -129,7 +129,9 @@ author of the layout rules knew the hypothesis. Token counts come from the clien
 - Under way: [I-0001](iterations/I-0001.md) Validate the experimental harness · running · on the branch `version/0.1`
 - Under way: [I-0005](iterations/I-0005.md) Does the advice to look for the exact route do what the route reader does? · planned · on the branch `version/0.1`
 - Under way: [I-0007](iterations/I-0007.md) Does a second agent from another vendor see the same difference between layers and slices? · running · on the branch `version/0.1`
-- No additional question is ready for the project to take up unaided.
+- Recommended next: [Q-0009](questions/Q-0009.md) Does the comparison of layers and slices change at 200,000 lines and more?
+  - Needs: data
+  - To be worked on the branch `version/0.2`
 
 ### What stands
 
@@ -154,7 +156,7 @@ No claim is derived yet.
 
 | Needs | Open |
 | --- | --- |
-| data (the project can do these unaided) | T-0005 Close the measurement gaps found before calibration |
+| data (the project can do these unaided) | Q-0009 Does the comparison of layers and slices change at 200,000 lines and more?<br>T-0005 Close the measurement gaps found before calibration |
 | active I-0001 | Q-0002 Can we measure changes reliably in isolated workspaces? |
 | active I-0005 | Q-0007 Is it the route reader that saves tokens, or already the advice to look for the exact route? |
 | active I-0007 | Q-0008 Does the choice between layers and slices matter for varied tasks that name no route? |
