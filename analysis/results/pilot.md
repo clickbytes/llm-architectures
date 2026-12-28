@@ -255,6 +255,8 @@ All sessions without a tool and with the usual paths, all tokens. This was not p
 
 By the rule, local tasks: **inconclusive**.
 
+Without the new reports, a look back: 10% (-4% to 22%) over 14 local tasks. Only their cards name an address.
+
 Slices over layers cost 0.98 times as much on spread tasks as on local ones (0.76 to 1.27).
 
 Local tasks in other measures:

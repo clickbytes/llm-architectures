@@ -119,10 +119,15 @@ def limits(area, entity):
         def before(found, name=field.name, lower=lower):
             next(f for f in found.fields if f.name == name).high = lower
 
+        def probes(found, name=field.name, lower=lower, text=text):
+            """The largest value that is still allowed."""
+            steps = found.parent.fresh() if found.parent else []
+            return [*steps, Step("POST", found.route, found.example(900) | {name: "x" * lower if text else lower}, 201, found.name)]
+
         yield Task("limit", area.name, entity.name, f"""
             The {said(field)} of a new {one} may {"have" if text else "be"} at most {lower}{" characters" if text else ""}. So far
             {field.high} was the limit. Refuse a {"longer text" if text else "larger number"} with 400 like every other invalid
-            value.""", before)
+            value.""", before, probes=probes)
 
 
 def states(area, entity):
@@ -156,9 +161,16 @@ def parents(area, entity):
     def before(found):
         found.blocked = True
 
+    def probes(found):
+        """Every state in which the parent is closed, not only the first."""
+        steps = []
+        for n, state in enumerate(closed):
+            steps += [*found.parent.reach(found.parent.path_to(state)), Step("POST", found.route, found.example(900 + n), 409)]
+        return steps
+
     yield Task("blocked", area.name, entity.name, f"""
         Do not accept a new {one} for {article(names(parent)[0])} in the state {quoted(closed)}.
-        Answer 409 in that case. An unknown {names(parent)[0]} is still answered with 404.""", before)
+        Answer 409 in that case. An unknown {names(parent)[0]} is still answered with 404.""", before, probes=probes)
 
 
 def maxima(area, entity):
@@ -172,9 +184,19 @@ def maxima(area, entity):
     def before(found):
         found.maximum = most
 
+    def probes(found):
+        """One that has reached its end does not count."""
+        if not found.final:
+            return []
+        steps = found.parent.fresh()
+        for _ in range(most - 1):
+            steps += found.fresh(parent=False)
+        steps += [*found.reach(found.path_to(found.final[0]), parent=False), *found.fresh(parent=False)]
+        return [*steps, Step("POST", found.route, found.example(900), 409)]
+
     yield Task("maximum", area.name, entity.name, f"""
         {article(names(parent)[0]).capitalize()} may have at most {most} {many}{done}. Refuse one more with 409.
-        Do not touch those that exist.""", before)
+        Do not touch those that exist.""", before, probes=probes)
 
 
 def reports(area, entity):

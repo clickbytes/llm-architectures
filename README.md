@@ -6,8 +6,9 @@
 A small, preregistered experiment. A real coding agent gets the same tasks on the same C# service, built in two designs and
 at several sizes. Forecasts and the decision rule are committed before the sessions, and failed forecasts stay in the record.
 
-> **So far:** not shown. Slices used about as many tokens as layers, over two tasks repeated often and over many different tasks told in business words.
-> What did help, in both designs alike, was a command that shows the agent the code of one route. Shorter paths helped slices a little.
+> **So far:** not shown. Neither two tasks repeated often nor many different tasks told in business words showed that slices use fewer tokens than layers.
+> The intervals still allow a modest difference in either direction.
+> What did help, in both designs alike, was a command that shows the agent the code of one route. Shorter paths may help slices a little.
 > One agent, short tasks and generated code are a start and no verdict on architectures.
 
 [Paper](build/paper.md) · [Forecasts and rule](iterations/I-0002.md) · [Tables](analysis/results/pilot.md) · [Method of the large services](benchmark/LARGE.md) · [Open questions](OPEN_QUESTIONS.md)
@@ -63,8 +64,9 @@ lists of files and more search results. On one task that used up the saving, on 
 
 *Left of zero means that slices cost more. Durations come from a loaded computer and are no evidence.*
 
-**Part of it is names and not architecture.** Slices repeat the name of a feature in folder and file, so their paths are longer, and the agent pays for every path it is
-shown. In [an experiment of its own](iterations/I-0004.md#result) the same slices with shorter paths and unchanged contents used fewer tokens. That brought them level with layers and not ahead of them.
+**Part of it may be names.** Slices repeat the name of a feature in folder and file, so their paths are longer, and the agent pays for every path it is
+shown. In [an experiment of its own](iterations/I-0004.md#result) the same slices with shorter paths and unchanged contents used fewer tokens. The support for that is weak, and the variant also has one folder less
+per feature. Against layers the result stays undecided, and on the second task even the short paths cost more.
 
 ![Every session on the large services as a mark, for layers, slices and slices with short paths](analysis/path-tokens.png)
 
@@ -72,8 +74,8 @@ shown. In [an experiment of its own](iterations/I-0004.md#result) the same slice
 
 All numbers are in the [tables](analysis/results/pilot.md), the outcome of every forecast is in [the record of the run](iterations/I-0002.md#result).
 
-**Many tasks without a route gave the same picture.** In a later series every task came from another business area and said only what the business wants. On changes inside one feature the two designs came out level, although
-single tasks differed a lot. Changes that spread over several features did not cost slices more either, against the forecast.
+**Many tasks without a route showed no difference either.** In a later series every task came from another business area. Its card says what the business wants and names no file, class or existing route. On changes inside one feature the average is close to zero,
+but single tasks differed a lot, so the interval is wide. For changes that spread over several features the tasks are too few to tell.
 
 ![Tokens of slices against layers for every task, by kind of task](analysis/varied-tokens.png)
 
@@ -122,7 +124,7 @@ author of the layout rules knew the hypothesis. Token counts come from the clien
 
 - Last closed iteration: [I-0006](iterations/I-0006.md) Do varied tasks in business language change the comparison of layers and slices?
   - Question: [Q-0008](questions/Q-0008.md) Does the choice between layers and slices matter for varied tasks that name no route?
-  - Decision: With tasks that name no route the designs come out level, as with the two tasks before.
+  - Decision: With tasks that name no existing route no difference between the designs was shown.
   - Direction of its changes: against
 - Under way: [I-0001](iterations/I-0001.md) Validate the experimental harness · running · on the branch `version/0.1`
 - Under way: [I-0005](iterations/I-0005.md) Does the advice to look for the exact route do what the route reader does? · planned · on the branch `version/0.1`

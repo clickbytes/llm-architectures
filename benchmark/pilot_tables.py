@@ -236,6 +236,10 @@ def varied_series(folder, prefix, title, iteration):
                        *("{} of {}".format(*found["success"][name][design]) for design in (analysis.LAYERS, analysis.SLICES))]
                       for name, row in (("local", found["main"]), ("spread", found["spread"])) if row])
     yield f"By the rule, local tasks: **{found['verdict']}**."
+    if found["without_reports"]:
+        yield ""
+        yield (f"Without the new reports, a look back: {percent(found['without_reports']['saving'])} over {found['without_reports']['tasks']} local tasks. "
+               "Only their cards name an address.")
     if "apart" in found:
         yield ""
         yield "Slices over layers cost {:.2f} times as much on spread tasks as on local ones ({:.2f} to {:.2f}).".format(*found["apart"])

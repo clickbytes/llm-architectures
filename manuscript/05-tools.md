@@ -35,7 +35,7 @@ With `stockroom read` the designs differ by -2% (-22% to 15%), without a tool by
 ### 5.2 Shorter paths
 
 Slices repeat the name of a feature in its folder and its file. A path of a feature has 75 characters on average, and an agent receives paths in every file list and search result. We moved every feature from
-`Features/AREA/FEATURE/FEATUREHandler.cs` to `Features/AREA/FEATURE.cs`, which leaves 44 characters, and changed no contents. Forecast and rule were fixed before the first of 96 sessions: L1 and L2, three cells, 16 repetitions
+`Features/AREA/FEATURE/FEATUREHandler.cs` to `Features/AREA/FEATURE.cs`, which leaves 44 characters, and changed no contents. The variant also has one folder less per feature. Forecast and rule were fixed before the first of 96 sessions: L1 and L2, three cells, 16 repetitions
 ([I-0004](../iterations/I-0004.md)).
 
 | Saving in all tokens, 32 pairs | L1 and L2 | L1 | L2 |
@@ -67,8 +67,10 @@ over several features of one business object, so the solution touches three to f
 
 ![Tokens of slices against layers for every task, by kind of task. Lines show the mean of a group with its interval.](../analysis/varied-tokens.png)
 
-By the rule the local tasks are inconclusive. The 20% that the hypothesis asks for lies outside the interval. The forecast for local tasks, 0% to 15%, held at its lower end. The forecast that slices cost 5% to 35% more on the spread tasks failed. All 48
-solutions were accepted, so no agent missed one of the places it had to change.
+By the rule the local tasks are inconclusive. The 20% that the hypothesis asks for lies outside the interval, but this is no confirmatory test and depends on the four new reports. Over the other 14 local tasks the saving is 10% (-4% to 22%), a look back that a reviewer asked for. The forecast for local tasks, 0% to 15%, held at its lower end. The estimate for the spread tasks missed the forecast that slices cost 5% to 35% more, but six tasks cannot exclude a loss of up to 23%. All 48
+solutions were accepted. That says little about missed places: four of the six cards for spread tasks list every action to change, and in the other two the compiler points to the rest once the shared record has changed.
+
+The cards are not as vague as real tickets. They give status codes, field names, the old value of a limit and the names of steps and states as the source has them. In slices such a name is often a part of a file name, which favors them.
 
 Single tasks range from half to twice the tokens. Three of the four new reports cost much more in slices. That was not planned to be compared and rests on one session per task and design. The agent again read less source in slices before its first edit, 12 against 22
 thousand characters on local tasks, and got longer lists.

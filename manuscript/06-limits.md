@@ -1,5 +1,8 @@
 ## 6. Limits
 
+*Unpublished checks shown to one service.* On 2026-12-28 a misplaced trial session of another client read the unpublished checks and reference solutions of the older cards and so sent them to the service of a free model of another vendor. No result here comes from that
+service ([I-0007](../iterations/I-0007.md)).
+
 *One agent.* One client, one model and one effort level. Another model may search in another way, and the way an agent
 searches decides much of what it receives.
 

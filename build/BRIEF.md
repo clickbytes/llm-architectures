@@ -14,7 +14,7 @@ The state of the project in computed numbers, for a reviewer or an agent that st
 | Iterations | 7: 1 planned, 2 running, 4 closed |
 | Sources | 14: 1 abstract, 13 extract |
 | Open tasks | 4, of which 3 are blocked or need outside input |
-| Changes, by the way each cut | 7 against, 3 for, 5 neutral |
+| Changes, by the way each cut | 7 against, 2 for, 6 neutral |
 
 ## What has been overturned
 

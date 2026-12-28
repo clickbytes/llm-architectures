@@ -13,9 +13,9 @@ grows with the code base. One agent, Claude Code with Claude Sonnet 5.6, solved 
 Forecasts and the decision rule were committed first. Slices used 4% fewer tokens (95% interval 8% fewer to 0%) on a service of about 180 lines and 8% more (1% fewer to 17% more) on one of about 111,000. By the
 rule this speaks against an advantage that grows with size in a way that matters. The two deciding tasks pointed in opposite directions on the large service, so the average says little about other
 tasks. The agent did read less source in slices there, but it received longer file lists and more search results. Paths are longer in slices. With
-shorter paths and unchanged contents slices used 10% fewer tokens (1% to 18%) in a further series and stood level with layers. A session on the large service used 2.5 to 2.8 times as many tokens as on the small one. In a second series of 96 sessions on the large services, a command that prints the code on the path
+shorter paths and unchanged contents slices used 10% fewer tokens (1% to 18%) in a further series, and the comparison with layers stayed undecided. A session on the large service used 2.5 to 2.8 times as many tokens as on the small one. In a second series of 96 sessions on the large services, a command that prints the code on the path
 of one route cut the tokens by 41% (33% to 48%) in both designs alike, and a general code index saved none. So navigation mattered more than the design. These tasks name their route, which is the best case for such a
-command. Over 18 further local tasks told in business words the designs came out level, 1% (-16% to 15%). The code is generated, and one agent and short tasks decide nothing about architectures in general.
+command. Eighteen further local tasks told in business words showed no difference, but the interval allows 16% more to 15% fewer tokens in slices. The code is generated, and one agent and short tasks decide nothing about architectures in general.
 
 ## 1. The question
 
@@ -231,7 +231,7 @@ With `stockroom read` the designs differ by -2% (-22% to 15%), without a tool by
 ### 5.2 Shorter paths
 
 Slices repeat the name of a feature in its folder and its file. A path of a feature has 75 characters on average, and an agent receives paths in every file list and search result. We moved every feature from
-`Features/AREA/FEATURE/FEATUREHandler.cs` to `Features/AREA/FEATURE.cs`, which leaves 44 characters, and changed no contents. Forecast and rule were fixed before the first of 96 sessions: L1 and L2, three cells, 16 repetitions
+`Features/AREA/FEATURE/FEATUREHandler.cs` to `Features/AREA/FEATURE.cs`, which leaves 44 characters, and changed no contents. The variant also has one folder less per feature. Forecast and rule were fixed before the first of 96 sessions: L1 and L2, three cells, 16 repetitions
 ([I-0004](../iterations/I-0004.md)).
 
 | Saving in all tokens, 32 pairs | L1 and L2 | L1 | L2 |
@@ -263,13 +263,18 @@ over several features of one business object, so the solution touches three to f
 
 ![Tokens of slices against layers for every task, by kind of task. Lines show the mean of a group with its interval.](../analysis/varied-tokens.png)
 
-By the rule the local tasks are inconclusive. The 20% that the hypothesis asks for lies outside the interval. The forecast for local tasks, 0% to 15%, held at its lower end. The forecast that slices cost 5% to 35% more on the spread tasks failed. All 48
-solutions were accepted, so no agent missed one of the places it had to change.
+By the rule the local tasks are inconclusive. The 20% that the hypothesis asks for lies outside the interval, but this is no confirmatory test and depends on the four new reports. Over the other 14 local tasks the saving is 10% (-4% to 22%), a look back that a reviewer asked for. The forecast for local tasks, 0% to 15%, held at its lower end. The estimate for the spread tasks missed the forecast that slices cost 5% to 35% more, but six tasks cannot exclude a loss of up to 23%. All 48
+solutions were accepted. That says little about missed places: four of the six cards for spread tasks list every action to change, and in the other two the compiler points to the rest once the shared record has changed.
+
+The cards are not as vague as real tickets. They give status codes, field names, the old value of a limit and the names of steps and states as the source has them. In slices such a name is often a part of a file name, which favors them.
 
 Single tasks range from half to twice the tokens. Three of the four new reports cost much more in slices. That was not planned to be compared and rests on one session per task and design. The agent again read less source in slices before its first edit, 12 against 22
 thousand characters on local tasks, and got longer lists.
 
 ## 6. Limits
+
+*Unpublished checks shown to one service.* On 2026-12-28 a misplaced trial session of another client read the unpublished checks and reference solutions of the older cards and so sent them to the service of a free model of another vendor. No result here comes from that
+service ([I-0007](../iterations/I-0007.md)).
 
 *One agent.* One client, one model and one effort level. Another model may search in another way, and the way an agent
 searches decides much of what it receives.
@@ -309,7 +314,7 @@ Every claim of this paper is listed here with its type, its status, whether it w
 | [C-0005](../claims/C-0005.md) | Printing the code of one route first cut the tokens of a session by 41% on large services, in one agent configuration | observation | checked | unknown | not compared |
 | [C-0006](../claims/C-0006.md) | Asking CodeGraph first saved no tokens on large services, in one agent configuration | observation | checked | unknown | not compared |
 | [C-0007](../claims/C-0007.md) | Shorter paths cut the tokens of a session by 10% in the large sliced service, in one agent configuration | observation | checked | unknown | not compared |
-| [C-0008](../claims/C-0008.md) | Over 18 local tasks told in business words slices and layers used about the same tokens, in one agent configuration | observation | checked | unknown | not compared |
+| [C-0008](../claims/C-0008.md) | Over 18 local tasks told in business words no difference in tokens between slices and layers was shown, in one agent configuration | observation | checked | unknown | not compared |
 
 ## 8. What is open
 

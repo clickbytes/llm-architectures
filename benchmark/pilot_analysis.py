@@ -249,6 +249,8 @@ def varied_report(sessions):
     made = dict(main=across_tasks(sessions, "tokens", groups["local"]))
     made["verdict"] = path_verdict(made["main"]) if made["main"] else None
     made["spread"] = across_tasks(sessions, "tokens", groups["spread"])
+    # Added after a review: the reports are the only cards with an address and the only kind that cost slices much more.
+    made["without_reports"] = across_tasks(sessions, "tokens", lambda row: row["group"] == "local" and row["kind"] != "report")
     if made["main"] and made["spread"]:
         one, two = made["spread"], made["main"]
         error = math.hypot(one["error"], two["error"])
